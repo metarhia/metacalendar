@@ -7,6 +7,8 @@ const v8 = require('node:v8');
 const { parseTree, formatTree } = require('../lib/component.js');
 const { createProperty } = require('../lib/component.js');
 const { formatText } = require('../lib/value.js');
+const { buildZone } = require('../lib/zone-builder.js');
+const { wallOf } = require('../lib/time.js');
 const { Calendar } = require('..');
 
 const MIB = 1024 * 1024;
@@ -111,6 +113,51 @@ measure('1000 weekly occurrences', () => {
     throw new Error('Wrong count');
   }
 });
+
+const measureOnce = (name, action) => {
+  const begin = process.hrtime.bigint();
+  action();
+  const time = Number(process.hrtime.bigint() - begin) / 1e6;
+  console.log(`${name}: ${time.toFixed(0)} ms, one run`);
+};
+
+const listNumbers = (length) => Array.from({ length }, (_, index) => index);
+const seconds = listNumbers(60);
+const heavy = new Calendar({
+  events: [
+    {
+      uid: '1',
+      start,
+      rule: {
+        freq: 'YEARLY',
+        byHour: listNumbers(24),
+        byMinute: seconds,
+        bySecond: seconds,
+      },
+    },
+  ],
+});
+measureOnce('A query to the limit of steps', () => {
+  try {
+    const window = { from, to: new Date('2100-01-01') };
+    for (const item of heavy.occurrences(window)) if (!item) break;
+  } catch (error) {
+    if (error.code === 'LIMIT_EXCEEDED') return;
+    throw error;
+  }
+  throw new Error('The limit is not reached');
+});
+
+const zoneNames = Intl.supportedValuesOf('timeZone');
+measureOnce(`First VTIMEZONE of ${zoneNames.length} zones, 2026`, () => {
+  const wall = wallOf(2026, 1, 1);
+  for (const name of zoneNames) buildZone(name, wall, wall);
+});
+measureOnce(`The same zones, years 1 to 9999`, () => {
+  const last = wallOf(9999, 1, 1);
+  for (const name of zoneNames) buildZone(name, wallOf(1, 1, 1), last);
+});
+
 if (global.gc) {
   const large = formatTree(createCalendar(9.9 * MIB));
   measureMemory('parseTree', large, (data) => parseTree(data, {}, ignore));

@@ -143,7 +143,8 @@ export class CalendarEvent {
 - The class has the fields of `EventData`. The constructor validates and throws
   `CalendarError`.
 - `end` and `duration` exclude each other.
-- `start` may be absent only in a calendar with `method` `REPLY` or `CANCEL`.
+- `start` may be absent only in a calendar with `method` `REPLY`, `CANCEL`,
+  `REFRESH` or `DECLINECOUNTER`.
   `Calendar` checks this; `toICS()` and `occurrences()` of a single event need
   `start`.
 - `include` holds dates, or periods from `RDATE;VALUE=PERIOD`. A period has
@@ -254,11 +255,15 @@ export interface Period {
 | ------------------- | -------------------------- | ------------------------------------------------- |
 | `strict`            | `false`                    |                                                   |
 | `limits.length`     | 10 485 760                 | UTF-16 code units of input                        |
-| `limits.depth`      | 8                          | Nested components                                 |
+| `limits.depth`      | 8, at most 100             | Nested components                                 |
 | `limits.components` | 100 000                    | Components in one text                            |
 | `zone`              | none, required if floating | IANA name                                         |
 | `zones`             | `'calendar'`               |                                                   |
 | `steps`             | 1 000 000                  | Candidate dates and periods examined in one query |
+
+Each limit must be an integer from 0 up, and `limits.depth` at most 100. Any
+other value, such as `NaN` or a string, is a `TypeError`: a limit that never
+compares as exceeded would switch the protection off.
 
 `address` leaves out the events that this attendee has declined.
 `recurrenceId` of an occurrence is its original start and is present only for a

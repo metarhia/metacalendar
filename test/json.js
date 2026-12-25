@@ -187,3 +187,10 @@ test('AC-21 NFR-2: fixtures go through own JSON', () => {
     assert.strictEqual(ics.serialize(copy), ics.serialize(data), name);
   }
 });
+
+test('FR-JSON-52 NFR-15: a stored sample of version 1 is read', () => {
+  const file = path.join(__dirname, 'fixtures/json/1.json');
+  const sample = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const text = JSON.stringify(sample);
+  assert.strictEqual(serialize(parse(text)), text);
+});

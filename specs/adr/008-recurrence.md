@@ -1,6 +1,6 @@
 # ADR-8. Recurrence
 
-Status: Proposed
+Status: Accepted
 
 ## Decision
 
@@ -9,8 +9,10 @@ Status: Proposed
 - The query is a synchronous generator, sorted by start.
 - Changed instances (`RECURRENCE-ID`) are applied by the `Calendar`, because
   they are separate `VEVENT` components with the same `UID`.
-- A query has a limit of steps, shared by all its events. Exceeding it is the
-  error `LIMIT_EXCEEDED`, never a shorter result.
+- Every call that expands a rule or searches a `VTIMEZONE` has a limit of steps:
+  a query shares one count among all its events; `toInstant` and the scheduling
+  calls have their own. Exceeding it is the error `LIMIT_EXCEEDED`, never a
+  shorter result. Only a query lets the caller set the limit.
 - The rule is kept as data and written back as a rule, not as a list of dates.
 
 ## Why

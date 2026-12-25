@@ -173,6 +173,12 @@ still has the backslash.
 
 - **FR-JSON-17.** An unknown key in any object with a fixed set of fields must
   be thrown as `INVALID_FORMAT`. Dropping it in silence would lose data.
+- **FR-JSON-51.** A reader must accept every `version` from 1 to its own and
+  return data of the newest shape. Writers must write only the newest `version`.
+- **FR-JSON-52.** Data written by a released version must be read by every later
+  release. `test/fixtures/json/` keeps one sample of each release that changed
+  the shape; each must be read and give an equal `toJSON()`, apart from
+  `version`.
 
 The number in `version` grows when an old reader would misunderstand the data,
 for example when a field changes its type. A new optional field does not change

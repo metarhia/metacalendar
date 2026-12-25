@@ -54,7 +54,11 @@ const intlWall = (timeZone, instant) => {
 // Plain prototypes, for comparison with literals
 const plain = (data) => JSON.parse(JSON.stringify(data));
 
-const listFixtures = () => fs.readdirSync(FIXTURES).sort();
+const listFixtures = () =>
+  fs
+    .readdirSync(FIXTURES)
+    .filter((name) => name.endsWith('.ics'))
+    .sort();
 const loadFixture = (name) =>
   fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 

@@ -152,23 +152,27 @@ Specification: [free-busy.md](features/free-busy.md),
 
 ## Open questions
 
-| Id  | Question                                                                                                  | Blocks | Proposed answer                                                         |
-| --- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
-| Q4  | Is the own JSON a contract for storage, or only between our parts?                                        | M2     | A contract, so it has a `version`                                       |
-| Q7  | Reading 10 MiB takes 16 times its size in memory, the target is 10. A streaming reader or another target? | M6     | Raise the target: such calendars are rare, and `limits.length` protects |
-| Q8  | The package is 202 kB unpacked, the target NFR-13 is 150 kB. Another target?                              | M6     | 220 kB: the code has no dependencies, and the target was a guess        |
+| Id  | Question                                                                                                                                                                              | Blocks | Proposed answer                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| Q9  | Dense hostile text inside `limits.length` takes up to 262 times its size in memory. A limit on the number of properties, or only the advice in [NFR-6](product/nfr.md#hostile-input)? | M6     | Only the advice, unless an application reads large files from strangers |
+| Q10 | Do applications store events one by one? Their JSON has no `version`                                                                                                                  | M6     | If they do, a `version` in the event before 1.0                         |
+| Q11 | Does a server restart a worker that blocks for 10 s? Writing a hostile calendar with all zones takes that once in a process                                                           | M6     | If it does, a limit of steps in the writer                              |
 
 ## Answered questions
 
-Answered by the maintainer on 2026-12-25.
+Answered on 2026-12-25: Q1 to Q3, Q5 and Q6 by the maintainer, Q4, Q7 and Q8 by
+an architecture review at the request of the maintainer.
 
-| Id  | Question                                                                 | Blocks | Answer                                                          |
-| --- | ------------------------------------------------------------------------ | ------ | --------------------------------------------------------------- |
-| Q1  | Continue PR #4 or start again by layers?                                 | M1     | New code by layers, sample data and credit from the PR          |
-| Q2  | Which Node.js versions?                                                  | M0     | `>=18`, as in `metautil` and `metalog`                          |
-| Q3  | Does `toJSON()` return an object, not the string that issue #3 suggests? | M2     | Object, see [ADR-2](adr/002-public-api.md)                      |
-| Q5  | Does somebody need XML?                                                  |        | No, see [ADR-5](adr/005-xml.md)                                 |
-| Q6  | Are invitations and free/busy a part of 1.0?                             | M4     | Yes: `ifb` is in the keywords, the Roadmap has a mail subsystem |
+| Id  | Question                                                                                                  | Blocks | Answer                                                                                                    |
+| --- | --------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| Q1  | Continue PR #4 or start again by layers?                                                                  | M1     | New code by layers, sample data and credit from the PR                                                    |
+| Q2  | Which Node.js versions?                                                                                   | M0     | `>=18`, as in `metautil` and `metalog`                                                                    |
+| Q3  | Does `toJSON()` return an object, not the string that issue #3 suggests?                                  | M2     | Object, see [ADR-2](adr/002-public-api.md)                                                                |
+| Q5  | Does somebody need XML?                                                                                   |        | No, see [ADR-5](adr/005-xml.md)                                                                           |
+| Q6  | Are invitations and free/busy a part of 1.0?                                                              | M4     | Yes: `ifb` is in the keywords, the Roadmap has a mail subsystem                                           |
+| Q4  | Is the own JSON a contract for storage, or only between our parts?                                        | M2     | For storage: later releases read all earlier data, fields are only added, see [ADR-4](adr/004-json.md)    |
+| Q7  | Reading 10 MiB takes 16 times its size in memory, the target is 10. A streaming reader or another target? | M6     | Keep the target. `parser.ics` converts each event at its `END`; no streaming reader                       |
+| Q8  | The package is 202 kB unpacked, the target was 150 kB. Another target?                                    | M6     | 250 kB and a check of the files. 95% is code; 150 kB was the size without invitations, free/busy and jCal |
 
 ## Risks
 

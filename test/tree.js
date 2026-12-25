@@ -190,7 +190,13 @@ test('FR-ICS-55 FR-ICS-56 AC-59: start', () => {
   }
   const missing = { code: 'MISSING_PROPERTY', line: 4 };
   assert.throws(() => readStart('X-A:1'), missing);
-  for (const method of ['REPLY', 'CANCEL', 'reply']) {
+  for (const method of [
+    'REPLY',
+    'CANCEL',
+    'REFRESH',
+    'DECLINECOUNTER',
+    'reply',
+  ]) {
     const { data, problems } = readStart('X-A:1', `METHOD:${method}`);
     assert.deepStrictEqual(problems, []);
     assert.ok(!('start' in data.events[0]));

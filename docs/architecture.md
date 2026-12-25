@@ -67,7 +67,12 @@ isName(name: string): boolean; // grammar and upper case
 toName(text: string): string; // in upper case, '' if it is not a name
 checkRaw(value: string): void; // INVALID_VALUE for control characters
 
-parseTree(text: string, options: ReadOptions, report: Report): ComponentNode;
+parseTree(
+  text: string,
+  options: ReadOptions,
+  report: Report,
+  close?: (node: ComponentNode) => unknown,
+): ComponentNode;
 formatTree(component: Component): string;
 copyProperty(node: Property): Property; // without line, params copied
 copyComponent(node: Component): Component; // the same, deep
@@ -78,6 +83,10 @@ formatText(text: string): string;
 typeOf(property: Property): string; // VALUE or default, '' if unknown
 isURI(text: string): boolean;
 ```
+
+`close(node)` is called for each component directly inside `VCALENDAR` when its
+`END` is read, and its result takes the place of the node. `format/ics.js` uses
+it to read each `VEVENT` at once, so the tree of the whole text is never held.
 
 `parseTree` applies the limits. `readCalendar(tree, report)` gives
 `CalendarData`, `writeCalendar(data)` gives a `Component`. jCal uses the same

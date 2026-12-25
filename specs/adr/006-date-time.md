@@ -1,6 +1,6 @@
 # ADR-6. Date and time values
 
-Status: Proposed
+Status: Accepted
 
 ## Decision
 
@@ -17,8 +17,9 @@ A date-time in the model is a frozen record:
 | `utc`      | `2026-01-05T07:00:00` | `'UTC'`   | `:20260105T070000Z`              |
 | `zoned`    | `2026-01-05T09:00:00` | zone name | `;TZID=Europe/Kyiv:20260105T...` |
 
-JavaScript `Date` is used only for an instant: the window of a query and the
-result of a conversion.
+In the public API a JavaScript `Date` is only an instant: the window of a query
+and the result of a conversion. Inside `lib/` it is also the calculator of the
+Gregorian calendar for wall times, always through its UTC methods.
 
 ## Why
 

@@ -115,13 +115,21 @@ error by FR-RECUR-2.
 - **FR-RECUR-22.** Two candidates with the same instant must give one instance
   and count once.
 - **FR-RECUR-94.** With a `date` start and `HOURLY`, `MINUTELY` or `SECONDLY`,
-  all candidates of one day must give one instance and count once, because a
-  `date` can not name a time.
+  candidates must be counted from 00:00 of `DTSTART` in the unit of `FREQ`, and
+  all candidates of one day must give one instance and count once:
+  `FREQ=HOURLY;INTERVAL=36` gives the days 1, 2, 4, 5 and 7. Each period is
+  still a step, so `SECONDLY` takes 86 400 steps for a day.
 
 FR-RECUR-20 is a choice. Section 3.3.10 says in one paragraph that an instance
 with a nonexistent local time is ignored, and in another that it is interpreted
 as in 3.3.5. An instance that disappears looks like free time, so the second one
 is used.
+
+FR-RECUR-94 is a choice. Section 3.3.10 forbids only `BYHOUR`, `BYMINUTE` and
+`BYSECOND` with a `DATE` start and is silent about a `FREQ` shorter than a day.
+An instance of such a series can only be a `DATE`, because `RECURRENCE-ID` has
+the value type of `DTSTART` (3.8.4.4), and duplicate instances are one
+(3.8.5.3).
 
 FR-RECUR-19 follows from [ADR-6](../adr/006-date-time.md): a `zoned` value can
 not name the second pass of an overlap.
@@ -247,7 +255,7 @@ The series is the union of `DTSTART`, the rule and `RDATE`, without `EXDATE`
   A move by an override or a range must not change it.
 - **FR-RECUR-91.** `occurrences` of an event without `start` must throw
   `MISSING_PROPERTY`. Such an event is possible alone, or in a calendar with the
-  method `REPLY` or `CANCEL`.
+  method `REPLY`, `CANCEL`, `REFRESH` or `DECLINECOUNTER`.
 
 ## Overrides
 

@@ -165,3 +165,15 @@ test('FR-JSON example: the event is written as the specification shows', () => {
   assert.ok(output.includes(expected));
   assert.deepStrictEqual(plain(parse(serialize(data))).events, data.events);
 });
+
+test('FR-ICS-5: an event is read at its END', () => {
+  const source = calendar('PRIORITY:x');
+  const text = source.replace('END:VCALENDAR', 'X-A:1\nEND:VCALENDAR');
+  const { problems } = read(text);
+  assert.deepStrictEqual(problems, [
+    ['INVALID_VALUE', 8],
+    ['LINE_ENDING', 10],
+  ]);
+  const check = () => parse(text, { strict: true });
+  assert.throws(check, failure('INVALID_VALUE', 8));
+});

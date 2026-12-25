@@ -24,7 +24,10 @@ an event are in [events.md](events.md), error codes are in
   it, must be thrown as `MULTIPLE_CALENDARS`.
 - **FR-ICS-5.** `onProblem` must be called synchronously, in the order in which
   the problems are found. A problem of an absent property comes at the `END` of
-  its component, and that of `DTSTART` at the end of the calendar. An exception
+  its component, and that of `DTSTART` at the end of the calendar.
+  Problems of the values of an event are found when its `END` is read, so they
+  come before the problems of later lines. Problems of the properties of the
+  calendar come last. An exception
   from `onProblem` must reach the caller of the parser.
 - **FR-ICS-6.** With `strict: true` the first problem must be thrown and
   `onProblem` must not be called.
@@ -129,6 +132,9 @@ cannot be there either.
   `LIMIT_EXCEEDED`. `VCALENDAR` has depth 1.
 - **FR-ICS-35.** More components than `limits.components` must be thrown as
   `LIMIT_EXCEEDED`. `VCALENDAR` is counted.
+- **FR-ICS-89.** `limits.length`, `limits.depth` and `limits.components` must be
+  integers from 0 up, and `limits.depth` at most 100. Another value must be a
+  `TypeError` before any reading, in every format.
 - **FR-ICS-36.** A limit must be checked when a component begins, before the
   rest of the text is read.
 

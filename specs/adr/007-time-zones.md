@@ -1,6 +1,6 @@
 # ADR-7. Time zones
 
-Status: Proposed
+Status: Accepted
 
 ## Decision
 

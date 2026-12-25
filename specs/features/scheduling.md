@@ -231,9 +231,12 @@ calendars may use one name for different rules.
   added under a new name, the old one with `-2` or the next free number, and the
   added component must use the new name.
 - **FR-SCHED-79.** The comparison of offsets must take
-  [steps](recurrence.md#window-and-step-limit), at most 1 000 000 in one call of
-  `apply` for all zones, and then throw `LIMIT_EXCEEDED`. Years from 1 to 9999
-  in many zones come only from hostile messages.
+  [steps](recurrence.md#window-and-step-limit). One call of `apply` has one
+  count of 1 000 000 for the zones of the message and the comparison, and one
+  more for the zones of the source, and must throw `LIMIT_EXCEEDED` when either
+  is exceeded. The source is not changed. There is no option for this limit: a
+  comparison over 20 years takes about 1 400 steps, and only years from 1 to
+  9999 in several zones, which come from hostile messages, reach it.
 
 So `toInstant` of a time gives the same instant in the message and in the
 result. The new name is a choice of this library, not of the RFC.

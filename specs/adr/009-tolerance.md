@@ -1,6 +1,6 @@
 # ADR-9. Tolerant reader, strict writer
 
-Status: Proposed
+Status: Accepted
 
 ## Decision
 
@@ -13,7 +13,8 @@ Status: Proposed
 - With `strict: true` the first deviation is thrown.
 - Broken structure is always thrown: a line without `:`, `END` that does not
   match `BEGIN`, an event without `UID`, an event without `DTSTART` in a
-  calendar whose `METHOD` is not `REPLY` or `CANCEL`.
+  calendar whose `METHOD` is not `REPLY`, `CANCEL`, `REFRESH` or `DECLINECOUNTER`
+  (RFC 5546, section 3.2).
 - A known property with an invalid value goes to `extra` and is reported. For
   `UID`, `DTSTART`, `DTEND`, `DURATION`, `RRULE`, `RDATE`, `EXDATE` and
   `RECURRENCE-ID` it is thrown. A rule part that RFC 5545 tells to ignore is
@@ -28,6 +29,8 @@ guess about the time of a meeting is worse than an error.
 
 ## Consequences
 
-- All failures are `CalendarError` with a stable `code` and, when reading, the
-  number of the line.
+- All failures of data are `CalendarError` with a stable `code` and, when
+  reading, the number of the line. A wrong argument or option is a `TypeError`.
+  Nesting is limited to 100 levels in every input, so deep data does not
+  overflow the call stack.
 - What was read tolerantly may be refused by the writer until it is completed.

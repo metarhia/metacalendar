@@ -61,8 +61,7 @@ constructor throws. What the ICS reader does with a wrong property is in
 
 - **FR-EVENT-7.** An event without `uid` must be thrown as `MISSING_PROPERTY`.
   An event without `start` must be thrown so by `Calendar` and by the ICS and
-  jCal readers and writers, unless `method` of the calendar is `REPLY` or
-  `CANCEL`. The constructor of `CalendarEvent` must accept it.
+  jCal readers and writers, unless `method` of the calendar is `REPLY`, `CANCEL`, `REFRESH` or `DECLINECOUNTER`. The constructor of `CalendarEvent` must accept it.
 - **FR-EVENT-57.** An event with `rule` and without `start` must be thrown as
   `MISSING_PROPERTY` (section 3.8.2.4).
 - **FR-EVENT-8.** An event without `stamp` must be accepted by the
@@ -289,6 +288,10 @@ report the same problems.
   a `VEVENT` or a `VTIMEZONE` directly in `components`, because they belong to
   `events` and `zones`, and for an item of `zones` with a name other than
   `VTIMEZONE`.
+- **FR-EVENT-66.** The constructors must throw `LIMIT_EXCEEDED` for components
+  nested deeper than 100, counted as in [FR-ICS-34](ics.md#component-tree). The
+  checks of a tree are recursive, and deeper data would end in a `RangeError` of
+  the call stack.
 
 Rules for `rule`, `include`, `exclude` and `recurrenceId` are in
 [recurrence.md](recurrence.md).

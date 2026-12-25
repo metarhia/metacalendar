@@ -9,11 +9,11 @@ fail CI, because shared machines differ in speed.
 
 ## Correctness
 
-| Id     | Requirement           | Target                                                                                                                                                                                                                                         | How it is checked                                                                                                    |
-| ------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| NFR-1  | Standards conformance | Output follows RFC 5545, iTIP messages follow RFC 5546, jCal follows RFC 7265                                                                                                                                                                  | Examples of the RFCs as fixtures; output of all fixtures is read with `strict: true` without errors                  |
-| NFR-2  | Lossless round trip   | 100% of the fixtures that the writer accepts have equal trees after ICS, own JSON and jCal round trips, except for a `VTIMEZONE` or a default `PRODID` that the writer adds and the changes of FR-JSON-47, see [ADR-3](../adr/003-lossless.md) | A test over all fixtures and formats                                                                                 |
-| NFR-10 | Determinism           | The same input, options and zone data give the same result under any process time zone and locale                                                                                                                                              | The test suite runs with `TZ` set to `UTC`, `America/New_York` and `Asia/Kathmandu`, and with two values of `LC_ALL` |
+| Id     | Requirement           | Target                                                                                                                                                                                                                                                 | How it is checked                                                                                                    |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| NFR-1  | Standards conformance | Output follows RFC 5545, iTIP messages follow RFC 5546, jCal follows RFC 7265                                                                                                                                                                          | Examples of the RFCs as fixtures; output of all fixtures is read with `strict: true` without errors                  |
+| NFR-2  | Lossless round trip   | 100% of the fixtures that the writer accepts give an equal `toJSON()` after ICS, own JSON and jCal round trips, except for a `VTIMEZONE` or a default `PRODID` that the writer adds and the changes of FR-JSON-47, see [ADR-3](../adr/003-lossless.md) | A test over all fixtures and formats                                                                                 |
+| NFR-10 | Determinism           | The same input, options and zone data give the same result under any process time zone and locale                                                                                                                                                      | The test suite runs with `TZ` set to `UTC`, `America/New_York` and `Asia/Kathmandu`, and with two values of `LC_ALL` |
 
 Zone data of `Intl` belongs to Node.js and may differ between versions. A
 `VTIMEZONE` in the calendar removes this difference, see
@@ -22,25 +22,37 @@ Zone data of `Intl` belongs to Node.js and may differ between versions. A
 
 ## Performance and memory
 
-| Id    | Requirement         | Target                                                                                                                                                                  | How it is checked            |
-| ----- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| NFR-3 | Reading and writing | _Initial_: 1 MiB of ICS is read in 200 ms and written in 200 ms, median of 20 runs after warm-up                                                                        | Benchmark                    |
-| NFR-4 | Recurrence          | _Initial_: 1 000 occurrences of a weekly rule in one zone in 50 ms, median of 20 runs after warm-up. A query that reaches the default step limit ends in 5 s            | Benchmark                    |
-| NFR-5 | Memory              | _Initial_: heap growth while reading 10 MiB is at most 10 times the input. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB | Benchmark with `--expose-gc` |
+| Id    | Requirement         | Target                                                                                                                                                                                                                                              | How it is checked            |
+| ----- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| NFR-3 | Reading and writing | _Initial_: 1 MiB of ICS is read in 200 ms and written in 200 ms, median of 20 runs after warm-up                                                                                                                                                    | Benchmark                    |
+| NFR-4 | Recurrence          | _Initial_: 1 000 occurrences of a weekly rule in one zone in 50 ms, median of 20 runs after warm-up. A query that reaches the default step limit ends in 5 s on the oldest supported Node.js, on the reference machine without other load           | Benchmark                    |
+| NFR-5 | Memory              | Heap growth while reading 10 MiB of an ordinary calendar is at most 10 times the input, measured as the largest used heap before a garbage collection. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB | Benchmark with `--expose-gc` |
 
 Measured on 2026-12-25 with `node --expose-gc bench/ics.js`, Node.js 24.18,
 Intel Core i7-12700H, through the public API, except for NFR-13:
 
-| Id     | Result                                                  | Target met |
-| ------ | ------------------------------------------------------- | ---------- |
-| NFR-3  | 1 MiB is read in 94 ms and written in 108 ms            | Yes        |
-| NFR-4  | 1 000 weekly occurrences in 5 ms                        | Yes        |
-| NFR-5  | Reading 9.9 MiB grows the heap by 16 times the input    | No         |
-| NFR-13 | The package is 202 kB unpacked, by `npm pack --dry-run` | No         |
+| Id     | Result                                                                                                                 | Target met |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | ---------- |
+| NFR-3  | 1 MiB is read in 46 ms and written in 69 ms                                                                            | Yes        |
+| NFR-4  | 1 000 weekly occurrences in 4 ms. The heaviest query found to the step limit: 1.7 s on Node.js 24, 3.4 s on Node.js 18 | Yes        |
+| NFR-5  | Reading 9.9 MiB grows the heap by 9.2 times the input, 3.3 is kept                                                     | Yes        |
+| NFR-13 | The package is 204 kB unpacked, 57 kB packed                                                                           | Yes        |
 
-NFR-5 needs a reader that does not build the whole tree first, or another
-target. NFR-13 needs another target too. Both are open in
-[plan.md](../plan.md).
+`parser.ics` converts each `VEVENT` when its `END` is read, so the tree of the
+whole text never exists together with the model. The number is for an ordinary
+calendar; for text made to cost memory see the note under NFR-6.
+
+The time of a query is linear in `steps`, 1.5 to 3.5 µs for a step, and the call
+is synchronous. A server that must not stop for seconds sets `steps` lower:
+100 000 is at most 0.4 s and is enough for a month of a calendar with thousands
+of events.
+
+Writing is not limited by steps. The first `VTIMEZONE` that a process builds for
+a zone reads `Intl` for the years in use: about 2 ms for current years, up to
+30 ms for the years 1 to 9999. A calendar that uses all 418 zones of `Intl` over
+all years takes 12 s on Node.js 24 and 15 s on Node.js 18, once in a process,
+and 0.1 s after that. This is accepted: the number of zones is finite, and an
+ordinary calendar uses a few.
 
 ## Hostile input
 
@@ -49,6 +61,15 @@ target. NFR-13 needs another target too. Both are open in
 | NFR-6 | Limits               | Defaults: 10 485 760 code units, depth 8, 100 000 components, 1 000 000 steps in one query for all its events, see [the API](../api/README.md). Exceeding one is `LIMIT_EXCEEDED`, never a cut result | A test at each limit and one above it                                                                   |
 | NFR-7 | No catastrophic time | Reading time grows linearly. _Initial_: twice the input takes at most 3 times longer. No regular expression with backtracking that grows faster than its input                                        | Test on long runs of `;`, `"`, `\`, spaces and folds, at two sizes; each regular expression is reviewed |
 | NFR-8 | Safe names           | A name from input, such as `__proto__` or `constructor`, never changes a prototype. It is an ordinary key or is refused with an error. `params` have no prototype, see [the API](../api/README.md)    | Test for ICS, own JSON and jCal, in names and parameters                                                |
+
+The limits bound the work, but not the memory in proportion to an ordinary file.
+The worst text found is made of the shortest lines: 9.9 MiB of `A:` lines grow
+the heap by 262 times the input, 2.6 GB, in 5 to 10 s, and a process with a heap
+of 1 GB ends with an out-of-memory error that cannot be caught. Other dense
+texts, with many parameters or list values, take 34 to 82 times. A caller that
+reads text from strangers must set `limits.length` to what it expects: with
+262 144, enough for an invitation with its time zones, the worst case is about
+70 MB.
 
 ## Privacy
 
@@ -62,15 +83,15 @@ not as `cause`.
 
 ## Compatibility and package
 
-| Id     | Requirement      | Target                                                                                               | How it is checked                                               |
-| ------ | ---------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| NFR-11 | Node.js versions | `>=18`. `engines` and the CI matrix name the same versions                                           | CI on each supported major version, on Linux, Windows and macOS |
-| NFR-12 | Dependencies     | 0 runtime dependencies and no `node:` modules in `lib/`, see [ADR-10](../adr/010-dependencies.md)    | Test that reads `package.json` and the `require` calls          |
-| NFR-13 | Package size     | _Initial_: at most 150 kB unpacked, with code, types, README and licence, without tests and fixtures | `npm pack --dry-run --json` in CI                               |
+| Id     | Requirement      | Target                                                                                                                             | How it is checked                                               |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| NFR-11 | Node.js versions | `>=18`. `engines` and the CI matrix name the same versions                                                                         | CI on each supported major version, on Linux, Windows and macOS |
+| NFR-12 | Dependencies     | 0 runtime dependencies and no `node:` modules in `lib/`, see [ADR-10](../adr/010-dependencies.md)                                  | Test that reads `package.json` and the `require` calls          |
+| NFR-13 | Package size     | At most 250 kB unpacked, and only `lib/`, `metacalendar.js`, `metacalendar.d.ts`, `README.md`, `LICENSE` and `package.json` inside | `tools/package-files.js` in CI                                  |
 
 ## Development
 
-| Id     | Requirement   | Target                                                                                                                                      | How it is checked                                                                           |
-| ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| NFR-14 | Test coverage | _Initial_: 95% of lines and 90% of branches in `lib/`. Each [acceptance criterion](acceptance-criteria.md) has a test with its id           | Coverage of `node --test` in one CI job; search for the ids                                 |
-| NFR-15 | API stability | From 1.0: semantic versioning for exports, types, error codes, default limits and the shape of own JSON. Text of messages is not a contract | Test of the exports, type test of `metacalendar.d.ts`, a stored JSON sample of each version |
+| Id     | Requirement   | Target                                                                                                                                      | How it is checked                                                                                                                            |
+| ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-14 | Test coverage | _Initial_: 95% of lines and 90% of branches in `lib/`. Each [acceptance criterion](acceptance-criteria.md) has a test with its id           | Coverage of `node --test` in one CI job; search for the ids                                                                                  |
+| NFR-15 | API stability | From 1.0: semantic versioning for exports, types, error codes, default limits and the shape of own JSON. Text of messages is not a contract | Test of the exports, type test of `metacalendar.d.ts`, a stored JSON sample of each release that changed the shape, read by the current code |

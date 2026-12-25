@@ -99,7 +99,7 @@ compared. New criteria get the next free number, so numbers are not in order.
   are in its `extra`. After a round
   trip the alarm is equal.
 - **AC-59** (US-19). Given a text with an event without `DTSTART`. When its
-  `METHOD` is `REPLY` or `CANCEL`. Then it is read and `start` is absent. When
+  `METHOD` is `REPLY`, `CANCEL`, `REFRESH` or `DECLINECOUNTER`. Then it is read and `start` is absent. When
   its `METHOD` is `REQUEST` or absent. Then `MISSING_PROPERTY` is thrown.
 - **AC-60** (US-6). Given an object without `start`. When `CalendarEvent` is
   created from it. Then there is no error. When `toICS()` or `occurrences()` of

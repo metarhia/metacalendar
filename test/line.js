@@ -477,3 +477,13 @@ test('line: unsafe texts are the ones that checkRaw refuses', () => {
     assert.throws(() => checkRaw(text), INVALID_VALUE);
   }
 });
+
+test('FR-ICS-89: limits must be integers', () => {
+  for (const name of ['length', 'depth', 'components']) {
+    for (const value of [NaN, Infinity, 'a', '8', 1.5, -1, null]) {
+      assert.throws(() => readLimits({ limits: { [name]: value } }), TypeError);
+    }
+  }
+  assert.strictEqual(readLimits({ limits: { depth: 100 } }).depth, 100);
+  assert.throws(() => readLimits({ limits: { depth: 101 } }), TypeError);
+});

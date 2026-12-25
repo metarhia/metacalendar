@@ -519,6 +519,10 @@ test('AC-46 FR-SCHED-35: unsupported messages', () => {
   const source = calendar([createEvent()]);
   const methods = ['COUNTER', 'PUBLISH', 'ADD', 'REFRESH', 'CONSTRUCTOR'];
   const messages = methods.map((method) => message(method, [createEvent()]));
+  // RFC 5546, 3.2.6: REFRESH has no DTSTART
+  const { start: ignored, ...bare } = createEvent({ rule: undefined });
+  assert.ok(ignored);
+  messages.push(calendar([bare], { method: 'REFRESH' }));
   messages.push(calendar([createEvent()]));
   const components = [{ name: 'VTODO', properties: [], components: [] }];
   messages.push(calendar([], { method: 'REQUEST', components }));

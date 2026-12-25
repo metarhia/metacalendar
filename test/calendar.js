@@ -112,3 +112,41 @@ test('FR-EVENT-16 FR-EVENT-17: toInstant checks its argument', () => {
   }
   assert.throws(() => calendar.toInstant('2026-02-20'), TypeError);
 });
+
+test('FR-EVENT-66 FR-ICS-89: depth of components', () => {
+  const { Calendar, CalendarEvent, parser, serializer } = metacalendar;
+  const nest = (count) => {
+    let node = { name: 'X-A', properties: [], components: [] };
+    for (let i = 1; i < count; i++) node = { ...node, components: [node] };
+    return node;
+  };
+  const start = utc('2026-01-05T09:00:00');
+  const alarm = { action: 'AUDIO', trigger: 'PT0S' };
+  const places = [
+    [99, (node) => new Calendar({ components: [node] })],
+    [98, (node) => new CalendarEvent({ uid: '1', start, components: [node] })],
+    [
+      97,
+      (node) => {
+        const alarms = [{ ...alarm, components: [node] }];
+        return new Calendar({ events: [{ uid: '1', start, alarms }] });
+      },
+    ],
+  ];
+  for (const [deepest, create] of places) {
+    create(nest(deepest));
+    for (const count of [deepest + 1, 50000]) {
+      assert.throws(() => create(nest(count)), { code: 'LIMIT_EXCEEDED' });
+    }
+  }
+  const calendar = new Calendar({ components: [nest(99)] });
+  const options = { limits: { depth: 100 } };
+  const texts = [calendar.toICS(), JSON.stringify(calendar)];
+  texts.push(serializer.jcal(calendar));
+  const readers = [Calendar.fromICS, Calendar.fromJSON, parser.jcal];
+  for (const [index, read] of readers.entries()) {
+    read(texts[index], options);
+    const deeper = { limits: { depth: 1e6 } };
+    assert.throws(() => read(texts[index], deeper), TypeError);
+  }
+});

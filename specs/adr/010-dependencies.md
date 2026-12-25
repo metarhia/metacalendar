@@ -1,6 +1,6 @@
 # ADR-10. Dependencies
 
-Status: Proposed
+Status: Accepted
 
 ## Decision
 
