@@ -121,6 +121,7 @@ checkRule(rule: Rule, start?: DateTime): Rule; // validated copy
 expand(options: {
   start: number; // wall
   rule: Rule;
+  isDate?: boolean; // start is a date, so walls are given as days
   toInstant: (wall: number) => number;
   before?: number; // instant, exclusive end of the search
   after?: number; // instant; may be used to skip periods without COUNT

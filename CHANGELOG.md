@@ -8,5 +8,6 @@
 - `Calendar` and `CalendarEvent` with validation and typings
 - Time zones, recurrence, free/busy
 - Scheduling messages: request, reply, cancel, apply
+- Limits on work for hostile rules, time zones and messages
 
 [unreleased]: https://github.com/metarhia/metacalendar/compare/main...HEAD

@@ -1113,3 +1113,42 @@ test('FR-SCHED-5: a full exchange through ICS text', () => {
     return deepFreeze(ics.parse(text, { strict: true }));
   });
 });
+
+test('FR-SCHED-77: a range with the start of an override', () => {
+  const range = createOverride({
+    start: zoned('2026-01-12T11:00:00'),
+    end: zoned('2026-01-12T11:30:00'),
+    params: RANGE,
+  });
+  const single = createOverride({
+    start: zoned('2026-01-12T15:00:00'),
+    end: zoned('2026-01-12T15:30:00'),
+    sequence: 1,
+  });
+  const options = { recurrenceId: zoned('2026-01-19T09:00:00') };
+  for (const overrides of [
+    [range, single],
+    [single, range],
+  ]) {
+    const data = checkCalendar({ events: [createSeries(), ...overrides] });
+    const { events } = reply(data, UID, ANN, 'ACCEPTED', options, T1);
+    assert.deepStrictEqual(events[0].start, zoned('2026-01-19T11:00:00'));
+    assert.deepStrictEqual(events[0].end, zoned('2026-01-19T11:30:00'));
+  }
+});
+
+test('FR-SCHED-79: comparison of zones takes steps', () => {
+  const names = ['Etc/GMT', 'etc/gmt', 'ETC/GMT'];
+  const extra = names.map((TZID) =>
+    property('RDATE', '00010105T000000,99990101T000000', {
+      'X-A': ['1'],
+      TZID: [TZID],
+    }),
+  );
+  const zones = names.map((name) => zone(name, '+0000'));
+  const events = [createEvent({ start: T0, end: T1, extra })];
+  const message = checkCalendar({ method: 'REQUEST', events, zones });
+  assert.throws(() => apply(checkCalendar({}), message), {
+    code: 'LIMIT_EXCEEDED',
+  });
+});

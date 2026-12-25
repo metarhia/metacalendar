@@ -230,6 +230,10 @@ calendars may use one name for different rules.
 - **FR-SCHED-48.** When the offsets differ, the zone of the message must be
   added under a new name, the old one with `-2` or the next free number, and the
   added component must use the new name.
+- **FR-SCHED-79.** The comparison of offsets must take
+  [steps](recurrence.md#window-and-step-limit), at most 1 000 000 in one call of
+  `apply` for all zones, and then throw `LIMIT_EXCEEDED`. Years from 1 to 9999
+  in many zones come only from hostile messages.
 
 So `toInstant` of a time gives the same instant in the message and in the
 result. The new name is a choice of this library, not of the RFC.

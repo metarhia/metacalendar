@@ -97,3 +97,18 @@ test('Wrong arguments are TypeError', () => {
   ];
   for (const fn of cases) assert.throws(fn, TypeError, String(fn));
 });
+
+test('FR-EVENT-16 FR-EVENT-17: toInstant checks its argument', () => {
+  const calendar = new Calendar();
+  const cases = [
+    utc('2026-02-30T09:00:00'),
+    utc('tomorrow'),
+    { kind: 'zoned', value: '2026-02-30T09:00:00', zone: 'Europe/Kyiv' },
+    { kind: 'local', value: '2026-02-20T09:00:00', zone: 'Europe/Kyiv' },
+  ];
+  const expected = { name: 'CalendarError', code: 'INVALID_VALUE' };
+  for (const time of cases) {
+    assert.throws(() => calendar.toInstant(time), expected);
+  }
+  assert.throws(() => calendar.toInstant('2026-02-20'), TypeError);
+});

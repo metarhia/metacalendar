@@ -823,3 +823,32 @@ test('zone: repeated conversions are fast', () => {
   }
   assert.ok(Date.now() - begin < 5000);
 });
+
+test('zone: a wide range is built once for all names of a zone', () => {
+  const first = Date.UTC(1700, 0, 1);
+  const last = Date.UTC(9999, 0, 1);
+  const names = ['america/', 'America/', 'AMERICA/'].flatMap((prefix) =>
+    ['New_York', 'Chicago', 'Denver', 'Santiago', 'Havana', 'Nuuk'].map(
+      (city) => prefix + city,
+    ),
+  );
+  const { prototype } = Intl.DateTimeFormat;
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'format');
+  let reads = 0;
+  const counter = {
+    get format() {
+      reads++;
+      return Reflect.apply(descriptor.get, this, []);
+    },
+  };
+  const { get } = Object.getOwnPropertyDescriptor(counter, 'format');
+  for (const name of names) buildZone(name, first, last);
+  Object.defineProperty(prototype, 'format', { ...descriptor, get });
+  try {
+    for (const name of names) buildZone(name, first, last);
+  } finally {
+    Object.defineProperty(prototype, 'format', descriptor);
+  }
+  // Only the blocks with the start of the range may be read again
+  assert.ok(reads < names.length * 100);
+});

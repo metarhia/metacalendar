@@ -763,3 +763,33 @@ test('AC-54 FR-JSON-21 NFR-9: errors have no input', () => {
     );
   }
 });
+
+test('NFR-7: names of a parameter in many cases', () => {
+  const count = 50000;
+  const params = {};
+  for (let i = 0; i < count; i++) {
+    let rest = i;
+    const key = 'abcdefghijklmnop'.replace(/[a-z]/g, (letter) => {
+      const isUpper = rest % 2 === 1;
+      rest = Math.floor(rest / 2);
+      return isUpper ? letter.toUpperCase() : letter;
+    });
+    params[key] = String(i);
+  }
+  const source = [
+    'vcalendar',
+    [
+      ['version', {}, 'text', '2.0'],
+      ['prodid', {}, 'text', 'x'],
+      ['x-a', params, 'unknown', '1'],
+    ],
+    [],
+  ];
+  const begin = Date.now();
+  const { extra } = parse(JSON.stringify(source));
+  const values = extra[0].params.ABCDEFGHIJKLMNOP;
+  assert.strictEqual(values.length, count);
+  assert.strictEqual(values[count - 1], String(count - 1));
+  // Copying of the list for each name takes several seconds
+  assert.ok(Date.now() - begin < 2000);
+});

@@ -906,3 +906,65 @@ test('FR-RECUR-62: a cancelled series is kept only with the option', () => {
   const isHidden = () => true;
   assert.strictEqual(read({ keepCancelled: true, isHidden }).length, 0);
 });
+
+test('FR-RECUR-94 FR-RECUR-54: short periods with a date', () => {
+  const start = day('2026-01-05');
+  const range = window('2026-01-01', '2026-01-20', { zone: KYIV });
+  const cases = [
+    ['FREQ=HOURLY;INTERVAL=6;COUNT=3', ['05', '06', '07']],
+    ['FREQ=HOURLY;INTERVAL=30;UNTIL=20260110', ['05', '06', '07', '08', '10']],
+    ['FREQ=MINUTELY;INTERVAL=2880;COUNT=3', ['05', '07', '09']],
+  ];
+  for (const [rule, days] of cases) {
+    const event = { uid: '1', start, rule: parseRule(rule) };
+    const items = query([event], range);
+    const expected = days.map((number) => day(`2026-01-${number}`));
+    const starts = items.map((item) => item.start);
+    assert.deepStrictEqual(starts, expected, rule);
+    assert.deepStrictEqual(
+      items.map((item) => item.recurrenceId),
+      expected,
+    );
+  }
+});
+
+test('NFR-4: many instances around a change of the offset', () => {
+  const { zones } = checkCalendar({
+    zones: [
+      {
+        name: 'VTIMEZONE',
+        properties: [property('TZID', 'Far', {})],
+        components: [
+          {
+            name: 'STANDARD',
+            properties: [
+              property('DTSTART', '20260110T000000', {}),
+              property('TZOFFSETFROM', '-2300', {}),
+              property('TZOFFSETTO', '+2300', {}),
+            ],
+            components: [],
+          },
+        ],
+      },
+    ],
+  });
+  const start = zoned('2026-01-09T00:00:00', 'Far');
+  const event = { uid: '1', start, rule: parseRule('FREQ=SECONDLY') };
+  const later = zoned('2026-01-09T00:00:01', 'Far');
+  const all = { uid: '1', recurrenceId: start, start: later, ...RANGE };
+  const range = window('2026-01-01', '2026-02-01', { steps: 600000 });
+  // Quadratic work takes minutes here
+  for (const events of [[event], [event, all]]) {
+    const begin = Date.now();
+    const data = checkCalendar({ events, zones });
+    let previous = -Infinity;
+    const read = () => {
+      for (const { startsAt } of occurrences(data, range)) {
+        if (startsAt < previous) throw new Error('Wrong order');
+        previous = startsAt;
+      }
+    };
+    assert.throws(read, { code: 'LIMIT_EXCEEDED' });
+    assert.ok(Date.now() - begin < 30000);
+  }
+});

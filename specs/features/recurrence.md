@@ -114,6 +114,9 @@ error by FR-RECUR-2.
 - **FR-RECUR-21.** A candidate in an overlap must give one instance, the first.
 - **FR-RECUR-22.** Two candidates with the same instant must give one instance
   and count once.
+- **FR-RECUR-94.** With a `date` start and `HOURLY`, `MINUTELY` or `SECONDLY`,
+  all candidates of one day must give one instance and count once, because a
+  `date` can not name a time.
 
 FR-RECUR-20 is a choice. Section 3.3.10 says in one paragraph that an instance
 with a nonexistent local time is ignored, and in another that it is interpreted
