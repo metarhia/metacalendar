@@ -1,0 +1,338 @@
+{
+  "version": 1,
+  "product": "-//Example//Sample//EN",
+  "method": "REQUEST",
+  "events": [
+    {
+      "uid": "1@example.com",
+      "start": {
+        "kind": "zoned",
+        "value": "2026-01-05T09:00:00",
+        "zone": "Office"
+      },
+      "end": {
+        "kind": "zoned",
+        "value": "2026-01-05T10:00:00",
+        "zone": "Office"
+      },
+      "stamp": {
+        "kind": "utc",
+        "value": "2026-01-01T00:00:00",
+        "zone": "UTC"
+      },
+      "summary": "Meeting, weekly",
+      "description": "Line 1\nLine 2",
+      "location": "Room 5",
+      "url": "https://example.com/1",
+      "status": "CONFIRMED",
+      "transparent": false,
+      "sequence": 2,
+      "categories": ["Work", "Plans"],
+      "organizer": {
+        "address": "mailto:ann@example.com",
+        "name": "Ann"
+      },
+      "attendees": [
+        {
+          "address": "mailto:bob@example.com",
+          "name": "Bob",
+          "params": {
+            "X-S": ["1"]
+          },
+          "role": "OPT-PARTICIPANT",
+          "status": "TENTATIVE",
+          "rsvp": true
+        }
+      ],
+      "alarms": [
+        {
+          "action": "DISPLAY",
+          "trigger": "-PT15M",
+          "related": "END",
+          "description": "Soon",
+          "extra": [
+            {
+              "name": "REPEAT",
+              "params": {},
+              "value": "2"
+            },
+            {
+              "name": "DURATION",
+              "params": {},
+              "value": "PT5M"
+            }
+          ]
+        },
+        {
+          "action": "AUDIO",
+          "trigger": {
+            "kind": "utc",
+            "value": "2026-01-05T08:00:00",
+            "zone": "UTC"
+          }
+        }
+      ],
+      "rule": {
+        "freq": "WEEKLY",
+        "interval": 2,
+        "until": {
+          "kind": "utc",
+          "value": "2026-12-31T23:59:59",
+          "zone": "UTC"
+        },
+        "weekStart": "SU",
+        "byDay": ["MO", "WE"]
+      },
+      "include": [
+        {
+          "start": {
+            "kind": "zoned",
+            "value": "2026-01-06T09:00:00",
+            "zone": "Office"
+          },
+          "duration": "PT30M"
+        },
+        {
+          "start": {
+            "kind": "zoned",
+            "value": "2026-01-07T09:00:00",
+            "zone": "Office"
+          },
+          "end": {
+            "kind": "zoned",
+            "value": "2026-01-07T09:30:00",
+            "zone": "Office"
+          }
+        }
+      ],
+      "exclude": [
+        {
+          "kind": "zoned",
+          "value": "2026-01-19T09:00:00",
+          "zone": "Office"
+        }
+      ],
+      "params": {
+        "SUMMARY": {
+          "LANGUAGE": ["en"]
+        }
+      },
+      "extra": [
+        {
+          "name": "CREATED",
+          "params": {},
+          "value": "20260101T000000Z"
+        },
+        {
+          "name": "LAST-MODIFIED",
+          "params": {},
+          "value": "20260102T000000Z"
+        },
+        {
+          "name": "RDATE",
+          "params": {
+            "TZID": ["Office"],
+            "X-R": ["1"]
+          },
+          "value": "20260108T090000"
+        },
+        {
+          "name": "GEO",
+          "params": {},
+          "value": "50.45;30.52"
+        },
+        {
+          "name": "CLASS",
+          "params": {},
+          "value": "PRIVATE"
+        },
+        {
+          "name": "PRIORITY",
+          "params": {},
+          "value": "5"
+        },
+        {
+          "name": "ATTACH",
+          "params": {},
+          "value": "https://example.com/a.pdf"
+        }
+      ],
+      "components": [
+        {
+          "name": "X-PART",
+          "properties": [
+            {
+              "name": "X-B",
+              "params": {},
+              "value": "1"
+            }
+          ],
+          "components": []
+        }
+      ]
+    },
+    {
+      "uid": "1@example.com",
+      "start": {
+        "kind": "zoned",
+        "value": "2026-02-02T11:00:00",
+        "zone": "Office"
+      },
+      "duration": "PT45M",
+      "stamp": {
+        "kind": "utc",
+        "value": "2026-01-01T00:00:00",
+        "zone": "UTC"
+      },
+      "recurrenceId": {
+        "kind": "zoned",
+        "value": "2026-02-02T09:00:00",
+        "zone": "Office"
+      },
+      "params": {
+        "RECURRENCE-ID": {
+          "RANGE": ["THISANDFUTURE"]
+        }
+      }
+    },
+    {
+      "uid": "2@example.com",
+      "start": {
+        "kind": "date",
+        "value": "2026-01-10",
+        "zone": ""
+      },
+      "stamp": {
+        "kind": "utc",
+        "value": "2026-01-01T00:00:00",
+        "zone": "UTC"
+      },
+      "rule": {
+        "freq": "MONTHLY",
+        "count": 3,
+        "byMonthDay": [-1]
+      }
+    },
+    {
+      "uid": "3@example.com",
+      "start": {
+        "kind": "floating",
+        "value": "2026-01-11T12:00:00",
+        "zone": ""
+      },
+      "end": {
+        "kind": "floating",
+        "value": "2026-01-11T13:00:00",
+        "zone": ""
+      },
+      "stamp": {
+        "kind": "utc",
+        "value": "2026-01-01T00:00:00",
+        "zone": "UTC"
+      }
+    }
+  ],
+  "zones": [
+    {
+      "name": "VTIMEZONE",
+      "properties": [
+        {
+          "name": "TZID",
+          "params": {},
+          "value": "Office"
+        }
+      ],
+      "components": [
+        {
+          "name": "STANDARD",
+          "properties": [
+            {
+              "name": "DTSTART",
+              "params": {},
+              "value": "19701101T020000"
+            },
+            {
+              "name": "RRULE",
+              "params": {},
+              "value": "FREQ=YEARLY;BYMONTH=11;BYDAY=1SU"
+            },
+            {
+              "name": "TZOFFSETFROM",
+              "params": {},
+              "value": "-0400"
+            },
+            {
+              "name": "TZOFFSETTO",
+              "params": {},
+              "value": "-0500"
+            }
+          ],
+          "components": []
+        },
+        {
+          "name": "DAYLIGHT",
+          "properties": [
+            {
+              "name": "DTSTART",
+              "params": {},
+              "value": "19700308T020000"
+            },
+            {
+              "name": "RRULE",
+              "params": {},
+              "value": "FREQ=YEARLY;BYMONTH=3;BYDAY=2SU"
+            },
+            {
+              "name": "TZOFFSETFROM",
+              "params": {},
+              "value": "-0500"
+            },
+            {
+              "name": "TZOFFSETTO",
+              "params": {},
+              "value": "-0400"
+            }
+          ],
+          "components": []
+        }
+      ]
+    }
+  ],
+  "params": {
+    "PRODID": {
+      "X-P": ["1"]
+    }
+  },
+  "extra": [
+    {
+      "name": "X-NAME",
+      "params": {
+        "X-Q": ["a,b"]
+      },
+      "value": "Work"
+    }
+  ],
+  "components": [
+    {
+      "name": "VTODO",
+      "properties": [
+        {
+          "name": "UID",
+          "params": {},
+          "value": "4@example.com"
+        },
+        {
+          "name": "DTSTAMP",
+          "params": {},
+          "value": "20260101T000000Z"
+        },
+        {
+          "name": "SUMMARY",
+          "params": {},
+          "value": "Buy"
+        }
+      ],
+      "components": []
+    }
+  ]
+}
