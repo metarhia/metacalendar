@@ -140,7 +140,7 @@ test('AC-7: own output is readable', () => {
   for (const data of events) {
     const text = new CalendarEvent(data).toICS();
     const copy = CalendarEvent.fromICS(text, { strict: true });
-    assert.deepStrictEqual(copy.toJSON(), data);
+    assert.deepStrictEqual(copy.toJSON(), { version: 1, ...data });
   }
 });
 
@@ -829,7 +829,8 @@ test('AC-51: limits', () => {
 test('AC-52: no prototype pollution', () => {
   const keys = Reflect.ownKeys(Object.prototype).length;
   for (const key of ['__proto__', 'constructor', 'prototype']) {
-    const text = `{"uid":"1","params":{"SUMMARY":{"${key}":["a"]}}}`;
+    const params = `{"SUMMARY":{"${key}":["a"]}}`;
+    const text = `{"version":1,"uid":"1","params":${params}}`;
     throwsCode(() => CalendarEvent.fromJSON(text), 'INVALID_VALUE');
   }
   const event = readEvent('SUMMARY;CONSTRUCTOR=a:Call');

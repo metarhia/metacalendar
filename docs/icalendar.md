@@ -120,8 +120,8 @@ Names are in lower case. The type of a value is an element.
 
 This is the planned shape from the [API](../specs/api/README.md). Fields have
 names, so code can read `events[0].summary`. Here `version` is the version of
-our JSON, not of iCalendar. The JSON of a single event is only the object
-inside `events`, without `version`, see
+our JSON, not of iCalendar. The JSON of a single event is the object
+inside `events` with a `version` of its own, see
 [ADR-2](../specs/adr/002-public-api.md).
 
 ```json

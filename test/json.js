@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize, parseEvent } = require('../lib/format/json.js');
 const ics = require('../lib/format/ics.js');
+const { CalendarEvent } = require('..');
 const { utc, zoned, failure } = require('../tools/testing.js');
 const { listFixtures, loadFixture } = require('../tools/testing.js');
 
@@ -51,11 +52,14 @@ test('AC-22 FR-JSON-10 FR-JSON-12: other text', () => {
 });
 
 test('AC-20 FR-JSON-11: one event', () => {
-  const text = JSON.stringify(readExample().events[0]);
-  assert.strictEqual(JSON.stringify(parseEvent(text)), text);
+  const [example] = readExample().events;
+  const text = JSON.stringify({ version: 1, ...example });
+  assert.strictEqual(JSON.stringify(parseEvent(text)), JSON.stringify(example));
   assert.throws(() => parseEvent(write({ events: [EVENT] })), FORMAT);
-  const versioned = JSON.stringify({ version: 1, ...EVENT });
-  assert.throws(() => parseEvent(versioned), FORMAT);
+  for (const version of [undefined, null, '1', 2]) {
+    const other = JSON.stringify({ version, ...EVENT });
+    assert.throws(() => parseEvent(other), FORMAT);
+  }
   assert.throws(() => parseEvent('[]'), FORMAT);
 });
 
@@ -122,18 +126,19 @@ test('AC-52 FR-JSON-18 FR-JSON-20 NFR-8: names in params', () => {
   const before = Object.getOwnPropertyNames(Object.prototype);
   for (const name of ['__proto__', 'constructor', 'prototype', 'x-a', '']) {
     const list = [
-      `{"uid":"1","params":{"${name}":{}}}`,
-      `{"uid":"1","summary":"","params":{"SUMMARY":{"${name}":["1"]}}}`,
-      `{"uid":"1","extra":[{"name":"X","value":"","params":{"${name}":[]}}]}`,
+      `"params":{"${name}":{}}}`,
+      `"summary":"","params":{"SUMMARY":{"${name}":["1"]}}}`,
+      `"extra":[{"name":"X","value":"","params":{"${name}":[]}}]}`,
     ];
-    for (const text of list) {
+    for (const fields of list) {
+      const text = `{"version":1,"uid":"1",${fields}`;
       assert.throws(() => parseEvent(text), { code: 'INVALID_VALUE' }, text);
     }
   }
   assert.deepStrictEqual(Object.getOwnPropertyNames(Object.prototype), before);
   const params = { CONSTRUCTOR: ['1'] };
   const extra = [{ name: 'X-A', params, value: '' }];
-  const event = parseEvent(JSON.stringify({ ...EVENT, extra }));
+  const event = parseEvent(JSON.stringify({ version: 1, ...EVENT, extra }));
   const [property] = event.extra;
   assert.strictEqual(Object.getPrototypeOf(property.params), null);
   assert.deepStrictEqual(Object.keys(property.params), ['CONSTRUCTOR']);
@@ -193,4 +198,7 @@ test('FR-JSON-52 NFR-15: a stored sample of version 1 is read', () => {
   const sample = JSON.parse(fs.readFileSync(file, 'utf8'));
   const text = JSON.stringify(sample);
   assert.strictEqual(serialize(parse(text)), text);
+  // The same for one event
+  const event = JSON.stringify({ version: 1, ...sample.events[0] });
+  assert.strictEqual(JSON.stringify(CalendarEvent.fromJSON(event)), event);
 });

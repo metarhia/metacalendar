@@ -30,7 +30,7 @@ test('FR-JSON-1 FR-EVENT-15: data is copied in both directions', () => {
   const data = createData();
   const event = new CalendarEvent(data);
   data.attendees[0].address = 'mailto:other@metarhia.com';
-  assert.deepStrictEqual(event.toJSON(), createData());
+  assert.deepStrictEqual(event.toJSON(), { version: 1, ...createData() });
   event.toJSON().attendees.length = 0;
   assert.strictEqual(event.attendees.length, 1);
   const calendar = new Calendar({ events: [createData()] });
@@ -42,7 +42,14 @@ test('FR-JSON-2 FR-JSON-3: serializer.json and version', () => {
   const calendar = new Calendar({ events: [createData()] });
   assert.strictEqual(serializer.json(calendar), JSON.stringify(calendar));
   assert.strictEqual(Object.keys(calendar.toJSON())[0], 'version');
-  assert.ok(!('version' in calendar.events[0].toJSON()));
+  const [event] = calendar.events;
+  assert.strictEqual(Object.keys(event.toJSON())[0], 'version');
+  // The version of a calendar is the version of its events
+  assert.ok(!('version' in event));
+  assert.ok(!('version' in calendar.toJSON().events[0]));
+  assert.ok(!('version' in new CalendarEvent(event.toJSON())));
+  const next = { ...event.toJSON(), version: 2 };
+  assert.throws(() => new CalendarEvent(next), { code: 'INVALID_VALUE' });
 });
 
 test('FR-EVENT-53..55: event as a file', () => {

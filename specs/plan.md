@@ -158,7 +158,7 @@ None.
 
 ## Answered questions
 
-Answered on 2026-12-25: Q1 to Q3, Q5, Q6, Q9 and Q11 by the maintainer, Q4, Q7 and Q8 by
+Answered on 2026-12-25: Q1 to Q3, Q5, Q6, Q9 to Q11 by the maintainer, Q4, Q7 and Q8 by
 an architecture review at the request of the maintainer.
 
 | Id  | Question                                                                                                  | Blocks | Answer                                                                                                                         |
@@ -172,6 +172,7 @@ an architecture review at the request of the maintainer.
 | Q7  | Reading 10 MiB takes 16 times its size in memory, the target is 10. A streaming reader or another target? | M6     | Keep the target. `parser.ics` converts each event at its `END`; no streaming reader                                            |
 | Q8  | The package is 202 kB unpacked, the target was 150 kB. Another target?                                    | M6     | 250 kB and a check of the files. 95% is code; 150 kB was the size without invitations, free/busy and jCal                      |
 | Q9  | Dense hostile text takes up to 262 times its size in memory. A limit, or only advice?                     | M6     | One limit for every format, `limits.items`: files of strangers are read, and must neither hang the program nor take all memory |
+| Q10 | Applications may store events one by one, and their JSON has no `version`. Add it?                        | M6     | Yes, `event.toJSON()` has `version`, and `CalendarEvent.fromJSON` requires it                                                  |
 | Q11 | Writing a hostile calendar with all zones over all years takes 12 s. A limit?                             | M6     | Yes, the same steps as for recurrence, FR-ZONE-52                                                                              |
 
 ## Risks

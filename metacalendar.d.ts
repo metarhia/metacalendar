@@ -74,6 +74,7 @@ export interface Rule {
 }
 
 export interface EventData {
+  version?: 1;
   uid: string;
   start?: DateTime;
   end?: DateTime;
@@ -99,7 +100,7 @@ export interface EventData {
   components?: Component[];
 }
 
-export interface CalendarEvent extends EventData {}
+export interface CalendarEvent extends Omit<EventData, 'version'> {}
 
 export class CalendarEvent {
   constructor(data: EventData);

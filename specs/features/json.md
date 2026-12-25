@@ -132,7 +132,9 @@ still has the backslash.
 - **FR-JSON-2.** `serializer.json(calendar)` must return the same string as
   `JSON.stringify(calendar)`.
 - **FR-JSON-3.** `calendar.toJSON()` must always have `version` equal to 1, as
-  the first key. `event.toJSON()` must not have `version`.
+  the first key. So must `event.toJSON()`. The events
+  inside a calendar must not have it, because the version of the calendar is
+  theirs too; there `version` equal to 1 is accepted and dropped.
 - **FR-JSON-4.** Keys must be in the order of the API types.
 - **FR-JSON-5.** An absent field must be omitted. `null`, `undefined`, and
   optional arrays and `params` that are empty must not be written.
@@ -154,7 +156,7 @@ still has the backslash.
   the number 1. Any other or absent `version` must be thrown as
   `INVALID_FORMAT`.
 - **FR-JSON-11.** `CalendarEvent.fromJSON` must read the JSON of one event:
-  `EventData` without `version`. The JSON of a calendar must be thrown as
+  `EventData` with `version` by the rule of FR-JSON-10. The JSON of a calendar must be thrown as
   `INVALID_FORMAT`, because its keys are unknown there.
 - **FR-JSON-12.** Text that is not JSON, a root that is not an object, and a
   value of a wrong JSON type, `null` included, must be thrown as

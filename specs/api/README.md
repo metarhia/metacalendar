@@ -105,6 +105,7 @@ such as `-PT15M`.
 
 ```ts
 export interface EventData {
+  version?: 1;
   uid: string;
   start?: DateTime;
   end?: DateTime;
@@ -189,7 +190,8 @@ export class Calendar {
 }
 ```
 
-`version` is the version of the JSON format, not of iCalendar. `toFreeBusy`,
+`version` is the version of the JSON format, not of iCalendar. It is only in the
+result of `toJSON()` of a calendar or an event, not a field of the objects. `toFreeBusy`,
 `request`, `reply` and `cancel` return a new calendar. `apply` returns a new
 calendar too, or the source itself when the message is stale. None of them
 changes the source.
@@ -256,16 +258,16 @@ export interface Period {
 }
 ```
 
-| Option              | Default                    | Unit                                               |
-| ------------------- | -------------------------- | -------------------------------------------------- |
-| `strict`            | `false`                    |                                                    |
-| `limits.length`     | 10 485 760                 | UTF-16 code units of input                         |
-| `limits.depth`      | 8, at most 100             | Nested components                                  |
-| `limits.components` | 100 000                    | Components in one text                             |
-| `limits.items`      | 600 000                    | Line feeds and characters `,` `;` `[` `{` of input |
-| `zone`              | none, required if floating | IANA name                                          |
-| `zones`             | `'calendar'`               |                                                    |
-| `steps`             | 1 000 000                  | Candidate dates and periods examined in one query  |
+| Option              | Default                              | Unit                                               |
+| ------------------- | ------------------------------------ | -------------------------------------------------- |
+| `strict`            | `false`                              |                                                    |
+| `limits.length`     | 10 485 760, JSON and jCal 20 971 520 | UTF-16 code units of input                         |
+| `limits.depth`      | 8, at most 100                       | Nested components                                  |
+| `limits.components` | 100 000                              | Components in one text                             |
+| `limits.items`      | 800 000, JSON and jCal 2 500 000     | Line feeds and characters `,` `;` `[` `{` of input |
+| `zone`              | none, required if floating           | IANA name                                          |
+| `zones`             | `'calendar'`                         |                                                    |
+| `steps`             | 1 000 000                            | Candidate dates and periods examined in one query  |
 
 Each limit must be an integer from 0 up, and `limits.depth` at most 100. Any
 other value, such as `NaN` or a string, is a `TypeError`: a limit that never

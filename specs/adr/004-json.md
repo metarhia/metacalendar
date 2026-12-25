@@ -9,7 +9,8 @@ Status: Accepted. Follows the comment in issue #2.
 - `jcal` is RFC 7265, media type `application/calendar+json`. It is only for
   exchange with other software.
 - Both are lossless in the sense of [ADR-3](003-lossless.md).
-- The own format has a `version` field in the calendar object.
+- The own format has a `version` field in the root object, a calendar or a single
+  event.
 - The own format is a contract for storage too: an application may keep the
   result of `toJSON()` and read it with any later release.
 
@@ -37,7 +38,3 @@ conversion from iCalendar needs rules for each property.
 - An old reader refuses a field it does not know (FR-JSON-17), so readers are
   updated before writers, and a release can not be rolled back after new fields
   are stored.
-- The JSON of one event has no `version`, see [ADR-2](002-public-api.md). A
-  release that adds version 2 must make the two shapes of an event
-  distinguishable, for example by a `version` in the event whose absence means
-  1.

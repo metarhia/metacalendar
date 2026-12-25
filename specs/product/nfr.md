@@ -58,19 +58,20 @@ would take more than about 2 s are refused.
 
 ## Hostile input
 
-| Id    | Requirement          | Target                                                                                                                                                                                                               | How it is checked                                                                                       |
-| ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| NFR-6 | Limits               | Defaults: 10 485 760 code units, depth 8, 100 000 components, 600 000 items, 1 000 000 steps in one query for all its events, see [the API](../api/README.md). Exceeding one is `LIMIT_EXCEEDED`, never a cut result | A test at each limit and one above it                                                                   |
-| NFR-7 | No catastrophic time | Reading time grows linearly. _Initial_: twice the input takes at most 3 times longer. No regular expression with backtracking that grows faster than its input                                                       | Test on long runs of `;`, `"`, `\`, spaces and folds, at two sizes; each regular expression is reviewed |
-| NFR-8 | Safe names           | A name from input, such as `__proto__` or `constructor`, never changes a prototype. It is an ordinary key or is refused with an error. `params` have no prototype, see [the API](../api/README.md)                   | Test for ICS, own JSON and jCal, in names and parameters                                                |
+| Id    | Requirement          | Target                                                                                                                                                                                                                                                              | How it is checked                                                                                       |
+| ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| NFR-6 | Limits               | Defaults: 10 485 760 code units and 800 000 items, for JSON and jCal 20 971 520 and 2 500 000, depth 8, 100 000 components, 1 000 000 steps in one query for all its events, see [the API](../api/README.md). Exceeding one is `LIMIT_EXCEEDED`, never a cut result | A test at each limit and one above it                                                                   |
+| NFR-7 | No catastrophic time | Reading time grows linearly. _Initial_: twice the input takes at most 3 times longer. No regular expression with backtracking that grows faster than its input                                                                                                      | Test on long runs of `;`, `"`, `\`, spaces and folds, at two sizes; each regular expression is reviewed |
+| NFR-8 | Safe names           | A name from input, such as `__proto__` or `constructor`, never changes a prototype. It is an ordinary key or is refused with an error. `params` have no prototype, see [the API](../api/README.md)                                                                  | Test for ICS, own JSON and jCal, in names and parameters                                                |
 
 The memory for a text depends on the number of its items more than on its
-length: without `limits.items`, 9.9 MiB of the shortest lines took 2.6 GB. With
-the default limits the worst text found takes about 470 MB for 1 s, and an
-ordinary calendar of 10 MiB is still read. JSON and jCal have more items in the
-same length, so a text of several MiB may need a larger `limits.items`. An
-application with little memory sets it lower: a text takes at most about
-0.8 KB for an item.
+length: without `limits.items`, 9.9 MiB of the shortest lines took 2.6 GB. With the default limits
+the worst ICS found takes about 620 MB for 1.3 s, and the worst jCal 480 MB for
+1.4 s. An ordinary calendar of
+10 MiB is still read, and so is its JSON: in real files it is up to 2 times
+longer and has up to 4 times more items, but an item takes less memory. That is
+why JSON and jCal have larger defaults. An application with little memory sets them lower: a
+text takes at most about 0.8 KB for an item.
 
 ## Privacy
 

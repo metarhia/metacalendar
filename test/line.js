@@ -459,7 +459,7 @@ test('error: limits have defaults', () => {
     length: 10485760,
     depth: 8,
     components: 100000,
-    items: 600000,
+    items: 800000,
   };
   assert.deepStrictEqual(readLimits(), defaults);
   assert.deepStrictEqual(readLimits({ strict: true }), defaults);

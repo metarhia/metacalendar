@@ -25,7 +25,8 @@ Status: Accepted. Follows the review of PR #4 and issue #3.
   `CalendarData`.
 - The class methods `fromICS`, `fromJSON` and `toICS` use the same format
   functions as the tables.
-- The JSON of a single event is `EventData` without a `version`. `parser.json`
+- The JSON of a single event is `EventData` with a `version`, because an
+  application may store events one by one. `parser.json`
   reads only the JSON of a calendar.
 - `toJSON()` returns a plain object, not a string.
 
