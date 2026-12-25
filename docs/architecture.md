@@ -21,13 +21,13 @@ reasons are in [ADR-1](../specs/adr/001-layers.md), public types in the
 | File             | Exports                                                                     |
 | ---------------- | --------------------------------------------------------------------------- |
 | `error.js`       | `CalendarError(code, message, line)`, `createReport(options)`               |
-| `line.js`        | `readLines`, `parseLine`, `formatLine`, `isName`, `checkRaw`                |
+| `line.js`        | `readLines`, `parseLine`, `formatLine`, `isName`, `toName`, `checkRaw`      |
 | `value.js`       | `parseText`, `splitText`, `formatText`, `typeOf`, `PROPERTY_TYPES`, `isURI` |
 | `component.js`   | `parseTree`, `formatTree`, `copyProperty`, `copyComponent`                  |
 | `time.js`        | Date-time records, wall time, durations                                     |
 | `recurrence.js`  | `parseRule`, `formatRule`, `checkRule`, `expand`, `Steps`                   |
 | `zone.js`        | `Zones`, `isSystemZone`, `buildZone`                                        |
-| `schema.js`      | `checkEvent`, `checkCalendar`                                               |
+| `schema.js`      | `checkEvent`, `checkCalendar`, and helpers for the files below              |
 | `format/tree.js` | `readCalendar`, `writeCalendar`: between trees and `CalendarData`           |
 | `format/ics.js`  | `parse(text, options): CalendarData`, `serialize(data): string`             |
 | `format/json.js` | The same two, and `parseEvent(text, options): EventData`                    |
@@ -54,6 +54,7 @@ readLines(text: string, report: Report): Generator<{ text: string; line: number 
 parseLine(text: string, line: number): PropertyNode;
 formatLine(property: Property): string; // folded, ends with CRLF
 isName(name: string): boolean; // grammar and upper case
+toName(text: string): string; // in upper case, '' if it is not a name
 checkRaw(value: string): void; // INVALID_VALUE for control characters
 
 parseTree(text: string, options: ReadOptions, report: Report): ComponentNode;
@@ -70,12 +71,26 @@ isURI(text: string): boolean;
 
 `parseTree` applies the limits. `readCalendar(tree, report)` gives
 `CalendarData`, `writeCalendar(data)` gives a `Component`. jCal uses the same
-two functions, so the rules of fields exist once. The version field of own JSON
-is added only by `format/json.js`.
+two functions, so the rules of fields exist once.
+
+`parse` of every format returns `CalendarData` without `version`. `serialize` of
+`format/json.js` and `Calendar.toJSON` add it. `checkCalendar` accepts it and
+leaves it out.
 
 `checkEvent(data)` and `checkCalendar(data)` validate and return a deep copy
-with frozen date-times. They throw. `readCalendar` uses them after it has moved
-bad properties to `extra`.
+with frozen date-times. They throw. `readCalendar` uses `checkEvent` after it
+has moved bad properties to `extra`.
+
+`schema.js` also exports helpers, so that a rule exists once:
+
+- lists of values and tables of parameters: `STATUSES`, `ROLES`,
+  `PARTICIPATION`, `PERSON_PARAMS`, `CALENDAR_PARAMS`, `EVENT_PARAMS`,
+  `ALARM_PARAMS`, `MAX_INTEGER`;
+- checks of one value: `checkURI`, `checkUid`, `checkUTC`, `checkLength`,
+  `checkTrigger`;
+- `readType` and `parseDates` for raw properties, `isSameZone` for two
+  date-times, `needsStart` for a method, and `locate`, which gives an error the
+  number of a line.
 
 ## Time
 
@@ -102,11 +117,15 @@ expand(options: {
   before?: number; // instant, exclusive end of the search
   after?: number; // instant; may be used to skip periods without COUNT
   steps: Steps;
-}): Generator<number>; // walls in order; the first may differ from start
+}): Generator<number>; // walls in the order of their instants
 ```
 
-`expand` gives only what the rule gives, not before `start`. `COUNT` counts
-these and `DTSTART`, as [recurrence.md](../specs/features/recurrence.md) says.
+`expand` gives only what the rule gives, not before `start`, so the first wall
+may differ from `start`. The order is that of instants: a wall inside a gap may
+come after a greater one. Walls with the same instant are given once.
+
+`COUNT` counts these and `DTSTART`, as
+[recurrence.md](../specs/features/recurrence.md) says.
 `occurrence.js` adds `DTSTART`, `RDATE`, `EXDATE` and overrides. `parseRule`
 does not know `DTSTART`; `readCalendar` removes the time parts for a `date`
 start.
@@ -127,10 +146,13 @@ class Zones {
   add(time: DateTime, duration: string): number; // instant
 }
 
-isSystemZone(name: string): boolean;
+isSystemZone(name: string): boolean; // an IANA name that Intl knows
 // first and last are walls of the earliest and latest use
 buildZone(name: string, first: number, last: number): Component;
 ```
+
+In `wallToInstant` and `instantToWall` the name `''` means the option `zone`, as
+in `date` and `floating` date-times. Without the option it is `ZONE_REQUIRED`.
 
 ## Occurrences
 
@@ -138,6 +160,7 @@ buildZone(name: string, first: number, last: number): Component;
 occurrences(
   data: CalendarData,
   query: { from: number; to: number; zone?; zones?; steps? },
+  options?: { isHidden(event: EventData): boolean }, // used by free/busy
 ): Generator<{
   event: EventData;
   recurrenceId?: DateTime;

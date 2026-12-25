@@ -50,7 +50,8 @@ may repeat (section 3.6.1).
 `CLASS`, `PRIORITY`, `GEO`, `ATTACH`, `COMMENT`, `CONTACT`, `RELATED-TO`,
 `RESOURCES`, `CREATED`, `LAST-MODIFIED`, `REQUEST-STATUS`, and `COLOR`, `IMAGE`
 and `CONFERENCE` of [RFC 7986](https://www.rfc-editor.org/rfc/rfc7986) have no
-field. They are in `extra`.
+field. They are in `extra`. `CREATED` and `LAST-MODIFIED` must be in UTC, see
+[FR-ICS-87](ics.md#dates-and-invalid-values).
 
 ## Validation
 
@@ -281,6 +282,13 @@ report the same problems.
   `extra`, `params` or `components` that breaks
   [FR-ICS-16](ics.md#names-and-parameters) or is not in upper case, and for `CR`
   or `LF` in a raw `value`. Such data could add lines to the output.
+- **FR-EVENT-64.** The constructors must throw `INVALID_VALUE` for a property
+  with the name `BEGIN` or `END`, and for a component `VCALENDAR` inside
+  `components` or `zones` at any depth.
+- **FR-EVENT-65.** The constructor of `Calendar` must throw `INVALID_VALUE` for
+  a `VEVENT` or a `VTIMEZONE` directly in `components`, because they belong to
+  `events` and `zones`, and for an item of `zones` with a name other than
+  `VTIMEZONE`.
 
 Rules for `rule`, `include`, `exclude` and `recurrenceId` are in
 [recurrence.md](recurrence.md).

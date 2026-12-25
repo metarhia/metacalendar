@@ -4,6 +4,9 @@ The order of work from the template to version 1.0. Each milestone ends with a
 package that passes `npm test`; from M2 on it can be published. There are no
 dates and no assignees here: a maintainer sets them in the issues.
 
+Milestones M0 to M5 are implemented on the branch `implementation`. Tasks
+without a tick are still open, and 1.0 is not reached.
+
 ## Where it comes from
 
 | Source                                                            | State on 2026-12-25     | What the plan takes from it                                |
@@ -55,11 +58,11 @@ lists `lib/` and the types.
 
 Specification: [ics.md](features/ics.md). Decisions: ADR-1, 3, 9, 10.
 
-- [ ] `lib/error.js`: `CalendarError` with the [codes](api/errors.md).
-- [ ] `lib/line.js`: unfolding, folding by octets, names, parameters.
-- [ ] `lib/value.js`: escaping of text, value types.
-- [ ] `lib/component.js`: tree, limits, problems.
-- [ ] Fixtures: examples of RFC 5545, the sample of PR #4 without indentation,
+- [x] `lib/error.js`: `CalendarError` with the [codes](api/errors.md).
+- [x] `lib/line.js`: unfolding, folding by octets, names, parameters.
+- [x] `lib/value.js`: escaping of text, value types.
+- [x] `lib/component.js`: tree, limits, problems.
+- [x] Fixtures: examples of RFC 5545, the sample of PR #4 without indentation,
       each deviation of ADR-9.
 - [ ] Analysis of real files from issue #2: export events from Google, Apple
       and Outlook, remove personal data, add as fixtures.
@@ -74,16 +77,16 @@ notes](../docs/prototype-review.md) that belongs to this layer has a test.
 Specification: [events.md](features/events.md), [json.md](features/json.md).
 Decisions: ADR-2, 3, 4, 6.
 
-- [ ] `lib/time.js`: date-time and duration values, without zones.
-- [ ] `lib/calendar.js`: `Calendar` and `CalendarEvent`, validation, tables
+- [x] `lib/time.js`: date-time and duration values, without zones.
+- [x] `lib/calendar.js`: `Calendar` and `CalendarEvent`, validation, tables
       `parser` and `serializer`.
-- [ ] `rule`, `include` and `exclude` as data: reading, validation, writing,
+- [x] `rule`, `include` and `exclude` as data: reading, validation, writing,
       without expansion; see [recurrence.md](features/recurrence.md).
-- [ ] Comparison of addresses, see [scheduling.md](features/scheduling.md).
-- [ ] `lib/format/ics.js`, `lib/format/json.js`. Until M3 the ICS writer throws
+- [x] Comparison of addresses, see [scheduling.md](features/scheduling.md).
+- [x] `lib/format/ics.js`, `lib/format/json.js`. Until M3 the ICS writer throws
       `UNKNOWN_ZONE` for a `TZID` without a `VTIMEZONE`.
-- [ ] `metacalendar.d.ts` from the [API](api/README.md), with a type test.
-- [ ] README with an example that runs in the tests.
+- [x] `metacalendar.d.ts` from the [API](api/README.md), with a type test.
+- [x] README with an example that runs in the tests.
 
 Done when: ICS to JSON to ICS gives an equal tree for all fixtures that the
 writer accepts and whose zones have a `VTIMEZONE`. Issue #3 can be closed.
@@ -93,12 +96,12 @@ writer accepts and whose zones have a `VTIMEZONE`. Issue #3 can be closed.
 Specification: [time-zones.md](features/time-zones.md),
 [recurrence.md](features/recurrence.md). Decisions: ADR-6, 7, 8.
 
-- [ ] `lib/zone.js`: offsets from `VTIMEZONE` and from `Intl`, gaps and
+- [x] `lib/zone.js`: offsets from `VTIMEZONE` and from `Intl`, gaps and
       overlaps.
-- [ ] `VTIMEZONE` for the writer.
-- [ ] `lib/recurrence.js`: rules, `RDATE`, `EXDATE`, step limit.
-- [ ] `Calendar.occurrences` with changed and cancelled instances.
-- [ ] Tests under several values of the `TZ` variable.
+- [x] `VTIMEZONE` for the writer.
+- [x] `lib/recurrence.js`: rules, `RDATE`, `EXDATE`, step limit.
+- [x] `Calendar.occurrences` with changed and cancelled instances.
+- [x] Tests under several values of the `TZ` variable.
 
 Done when: the examples of RFC 5545, section 3.8.5.3, give the dates printed
 there. One example is an exception: `FREQ=HOURLY;INTERVAL=3` with
@@ -113,8 +116,8 @@ fail with an error until then.
 
 Specification: [scheduling.md](features/scheduling.md). Decision: ADR-11.
 
-- [ ] `request`, `reply`, `cancel`.
-- [ ] `apply` with the comparison of `SEQUENCE` and `DTSTAMP`.
+- [x] `request`, `reply`, `cancel`.
+- [x] `apply` with the comparison of `SEQUENCE` and `DTSTAMP`.
 - [ ] A guide: an invitation as a part of a mail.
 - [ ] A manual check that Google, Apple and Outlook show an invitation and
       that their replies are applied.
@@ -129,12 +132,12 @@ does not block M4.
 Specification: [free-busy.md](features/free-busy.md),
 [json.md](features/json.md). Decisions: ADR-3, 4.
 
-- [ ] `Calendar.freeBusy`, `Calendar.toFreeBusy` and reading of `VFREEBUSY`.
-- [ ] `lib/format/jcal.js`.
+- [x] `Calendar.freeBusy`, `Calendar.toFreeBusy` and reading of `VFREEBUSY`.
+- [x] `lib/format/jcal.js`.
 
 ## M6. Stable API
 
-- [ ] Every [acceptance criterion](product/acceptance-criteria.md) for 1.0 has
+- [x] Every [acceptance criterion](product/acceptance-criteria.md) for 1.0 has
       a test with its id.
 - [ ] Every [NFR](product/nfr.md) is measured.
 - [ ] Use in one real Metarhia application, and corrections after it.

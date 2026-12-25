@@ -1,7 +1,7 @@
 # API
 
-Target public API of the package. It becomes `metacalendar.d.ts`. The milestone
-of each part is in [plan.md](../plan.md). Error codes are in
+Public API of the package, the same as in `metacalendar.d.ts`. The milestone of
+each part is in [plan.md](../plan.md). Error codes are in
 [errors.md](errors.md).
 
 ## Exports

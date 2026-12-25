@@ -17,7 +17,9 @@ an event are in [events.md](events.md), error codes are in
 - **FR-ICS-2.** One byte order mark U+FEFF at the start of the text must be
   skipped without a report.
 - **FR-ICS-3.** Text whose first content line is not `BEGIN:VCALENDAR`,
-  including empty text and an HTML page, must be thrown as `NO_CALENDAR`.
+  including empty text and an HTML page, must be thrown as `NO_CALENDAR`. This
+  must be checked before any problem of a line is reported, so such text gives
+  `NO_CALENDAR` with `strict: true` too.
 - **FR-ICS-4.** A second `BEGIN:VCALENDAR`, after the first calendar or inside
   it, must be thrown as `MULTIPLE_CALENDARS`.
 - **FR-ICS-5.** `onProblem` must be called synchronously, in the order in which
@@ -225,6 +227,9 @@ These properties allow another type:
   `extra` and be reported as `INVALID_VALUE`. For `UID`, `DTSTART`, `DTEND`,
   `DURATION`, `RRULE`, `RDATE`, `EXDATE` and `RECURRENCE-ID` of an event it must
   be thrown.
+- **FR-ICS-87.** `CREATED`, `COMPLETED`, `LAST-MODIFIED` and `DTSTAMP` must be
+  in UTC (sections 3.8.2.1, 3.8.7.1, 3.8.7.2, 3.8.7.3). Any other form must be
+  an invalid value for FR-ICS-52. Trees are not checked, see FR-ICS-38.
 - **FR-ICS-53.** A date that does not exist, such as `20260230`, an hour above
   23, a minute above 59, a second above 60 and a time with an offset, such as
   `T230000-0800`, must be invalid values (sections 3.3.4, 3.3.5, 3.3.12).
@@ -323,6 +328,9 @@ reported.
   calendar, an event or an alarm has a known property that is invalid. It must
   throw `DUPLICATE_PROPERTY` when a property occurs more often than sections
   3.6, 3.6.1 and 3.6.6 allow, counting the field and `extra` together.
+- **FR-ICS-88.** Before it writes, the writer must check the tree of the output
+  by the rules of the reader with `strict: true`, and throw the first problem
+  with its code. This finds what fields and `extra` break only together.
 - **FR-ICS-77.** The writer must return the whole text or throw. It must not
   change the calendar.
 - **FR-ICS-78.** The same calendar must always give the same text.
@@ -355,4 +363,5 @@ easy to read and compare.
   must give an equal `toJSON()` both times. Zones that the writer adds are
   excepted.
 - **FR-ICS-84.** Text that is read without a report must be accepted by the
-  writer, or refused only with `UNKNOWN_ZONE`.
+  writer, or refused only with `UNKNOWN_ZONE`, or with
+  `INVALID_VALUE` for an `end` that FR-EVENT-24 refuses.

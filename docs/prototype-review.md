@@ -5,8 +5,7 @@ first code for this package. It is open, and changes are requested. It converts
 one sample from ICS to JSON and back, and both of its tests pass. These notes
 are for whoever continues the work. They describe the code at commit `fadd647`.
 
-Every result below was reproduced on Node.js 24. Nothing described as expected
-is implemented yet: these are targets from the
+Every result below was reproduced on Node.js 24. What is expected comes from the
 [specifications](../specs/README.md).
 
 In the tables:

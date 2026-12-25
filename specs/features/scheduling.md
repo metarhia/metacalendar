@@ -26,6 +26,9 @@ A message is a `Calendar` with a `method`. The library does not send it.
 - **FR-SCHED-3.** A built message must contain no `VTODO`, `VJOURNAL` or
   `VFREEBUSY`, and no `extra` of the source calendar. Private data such as a
   calendar name must not go out with an invitation.
+- **FR-SCHED-78.** `product` of the source must not be copied to a message.
+  Written as ICS, a message has the default `PRODID` of the
+  [writer](ics.md#calendar-properties).
 - **FR-SCHED-4.** `stamp` of each event in a built message must be the current
   time in UTC, in whole seconds
   ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545), 3.8.7.2).
@@ -117,10 +120,15 @@ This is a duty of the caller. A request with the same `sequence` and a later
   be written in UTC, and `start` and `end` must be left out.
 - **FR-SCHED-72.** With `options.recurrenceId` the reply must have one event
   with this `RECURRENCE-ID`. Its data must come from the override of the
-  instance, or from the series with the start of the instance when there is
-  none.
+  instance, or by FR-SCHED-77 when there is none.
 - **FR-SCHED-73.** An `options.recurrenceId` that is not an instance of the
   series and has no override must be `INVALID_VALUE`.
+- **FR-SCHED-77.** The data of an instance without its own override must come
+  from the stored override with `RANGE=THISANDFUTURE` that applies to the
+  instance by [FR-RECUR-72](recurrence.md#this-and-future), and from the series
+  when there is no such range. Under a range the start must be moved by
+  FR-RECUR-69 and the length must be that of the range. Otherwise the start is
+  that of the instance. `RANGE` itself must not be copied.
 
 `recurrenceId` of an [occurrence](recurrence.md#start-and-end-of-an-occurrence)
 is the value for this option.
@@ -147,6 +155,16 @@ is the value for this option.
 
 The source does not change. The organizer stores the cancellation with
 `calendar.apply(calendar.cancel(uid, options))`.
+
+Two results may surprise a user:
+
+- When `options.recurrenceId` is exactly the instance that carries a stored
+  override with `RANGE=THISANDFUTURE`, applying the message cancels this
+  override with its range: this instance and all later ones that have no
+  override of their own.
+- Uninviting raises `SEQUENCE` for everybody. A reply to the previous revision
+  that arrives later is stale by FR-SCHED-61, also when its sender is still
+  invited.
 
 ## Applying a message
 
@@ -184,8 +202,10 @@ itself.
 
 - **FR-SCHED-41.** A component with an unknown key must be added. A component
   with `RECURRENCE-ID` and an unknown key must be stale when its `SEQUENCE` is
-  lower than that of the stored series. The same applies to `CANCEL` and
-  `REPLY`.
+  lower than that of the stored series. An override that comes in the same
+  message as a newer series must be added even with a lower `SEQUENCE`, in any
+  order of the components. In a `CANCEL` and a `REPLY` the `SEQUENCE` must be
+  compared with that of the component that gives the data by FR-SCHED-77.
 - **FR-SCHED-42.** A newer component must replace the stored one with the same
   key.
 - **FR-SCHED-43.** A newer series must remove stored overrides with a lower
@@ -227,16 +247,19 @@ result. The new name is a choice of this library, not of the RFC.
   `REQUEST` that arrives later is stale.
 - **FR-SCHED-53.** A `CANCEL` with `RECURRENCE-ID` must set the same on the
   override of this instance. When there is none, an override must be added with
-  the start of the instance and the data of the series, or of the message when
-  the series is not stored.
+  the start and the data by FR-SCHED-77, or with those of the message when the
+  series is not stored.
 - **FR-SCHED-54.** `RANGE=THISANDFUTURE` in a `CANCEL` must be kept on that
   override, see [recurrence](recurrence.md#this-and-future).
 - **FR-SCHED-55.** A `CANCEL` without `STATUS` must remove its attendees from
   the stored event and must not cancel it: the organizer uninvites them (3.2.5,
-  4.2.10). When it lists no attendee, it must be applied as a full cancellation.
+  4.2.10). Without `RECURRENCE-ID` it must change the series and each stored
+  override for which the message is newer. When it lists no attendee, it must be
+  applied as a full cancellation.
 - **FR-SCHED-76.** A `CANCEL` by FR-SCHED-55 must set its `sequence` and `stamp`
-  on the event. With `RECURRENCE-ID` it must change only the override of this
-  instance, which is added as in FR-SCHED-53 when there is none.
+  on each event that it changes. With `RECURRENCE-ID` it must
+  change only the override of this instance, which is added as in FR-SCHED-53
+  when there is none.
 
 After FR-SCHED-55 the application of a person who is no longer an attendee
 decides whether to keep the event.
@@ -249,7 +272,8 @@ decides whether to keep the event.
 - **FR-SCHED-57.** A `REPLY` must not change `sequence` and `stamp` of the
   event.
 - **FR-SCHED-58.** A `REPLY` for a `uid` that is not in the source must be
-  `UNKNOWN_UID`.
+  `UNKNOWN_UID`. So must a `REPLY` without `RECURRENCE-ID` when the source has
+  only overrides of this `uid`: there is no series to answer.
 - **FR-SCHED-59.** A `REPLY` from an address that is not an attendee must be
   `NOT_PARTICIPANT`. The organizer decides about uninvited people (3.2.2.6).
 - **FR-SCHED-60.** A `REPLY` with several `ATTENDEE` properties in one event
@@ -267,10 +291,11 @@ decides whether to keep the event.
   parameters out.
 - **FR-SCHED-65.** A `REPLY` with `RECURRENCE-ID` must change the attendee only
   in the override of this instance. When there is none, an override must be
-  added with the start of the instance, the data, `sequence` and `stamp` of the
-  series, and the new status.
+  added with the start and the data by FR-SCHED-77, `sequence` and `stamp`
+  included, and the new status.
 - **FR-SCHED-66.** A `RECURRENCE-ID` that is not an instance of the series and
-  has no override must be `INVALID_VALUE`, in a `REPLY` and in a `CANCEL`.
+  has no override must be `INVALID_VALUE`, in a `REPLY` and in a `CANCEL`. In a
+  `REPLY` it must be so also when the series is not stored.
 
 The RFC requires to remember the last reply (2.1.5), but not how. The two
 parameters of FR-SCHED-63 are a choice of this library.

@@ -54,9 +54,6 @@ not as `cause`.
 | NFR-12 | Dependencies     | 0 runtime dependencies and no `node:` modules in `lib/`, see [ADR-10](../adr/010-dependencies.md)    | Test that reads `package.json` and the `require` calls          |
 | NFR-13 | Package size     | _Initial_: at most 150 kB unpacked, with code, types, README and licence, without tests and fixtures | `npm pack --dry-run --json` in CI                               |
 
-`engines` in `package.json` is now `18 || 20 || 21 || 22 || 23`. It leaves out
-19 and everything after 23. Several sibling packages use `>=18`.
-
 ## Development
 
 | Id     | Requirement   | Target                                                                                                                                      | How it is checked                                                                           |

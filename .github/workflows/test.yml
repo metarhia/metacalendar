@@ -33,3 +33,9 @@ jobs:
             ${{ runner.os }}-node-
       - run: npm ci
       - run: npm test
+      - run: node --test
+        env:
+          TZ: America/New_York
+      - run: node --test
+        env:
+          TZ: Asia/Kolkata

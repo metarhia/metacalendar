@@ -219,7 +219,10 @@ property:  [name, { parameter: value }, type, value, ...]
   `MULTIPLE_CALENDARS`.
 - **FR-JSON-26.** A component that is not an array of three items, a property
   with fewer than four items, and an item of a wrong JSON type must be thrown as
-  `INVALID_FORMAT`.
+  `INVALID_FORMAT`. One exception: a `period` given as one string with `/`, such
+  as `"2006-01-02T15:00:00/PT2H"`, must be read. Section 3.6.9 has an array, but
+  the example B.2 of the same RFC has a string. The writer must always write a
+  valid period as an array.
 - **FR-JSON-27.** Properties and components must be written in the
   [order of ICS](ics.md#order).
 - **FR-JSON-28.** `VERSION`, `PRODID`, `DTSTAMP` and time zones must be written,
@@ -286,7 +289,17 @@ FR-JSON-33 always restores their `VALUE`.
   `integer` with a fraction must be an invalid value.
 - **FR-JSON-43.** After the conversion to raw properties the rules of
   [ics.md](ics.md) must apply: an invalid value is reported or thrown by
-  FR-ICS-52, and a missing `DTSTAMP` is reported.
+  FR-ICS-52, and a missing `DTSTAMP` is reported. The basic form of ICS, such as
+  `"20260106T000000Z"` in place of `"2026-01-06T00:00:00Z"`, must be thrown as
+  `INVALID_VALUE` for every property, also in `extra` and in trees, and in
+  `until` of a rule. It is right in ICS and wrong in jCal, so the rules of ICS
+  would not find it.
+- **FR-JSON-50.** A raw value in `extra` or in a tree that does not match its
+  type must be written as one string with the raw text. The type must be
+  `unknown` when it is the default type of the property, and the type of `VALUE`
+  otherwise: `DUE:tomorrow` gives `["due", {}, "unknown", "tomorrow"]`, and
+  `X-A;VALUE=INTEGER:many` gives `["x-a", {}, "integer", "many"]`. The reader
+  must restore the raw text, except for the forms of FR-JSON-47.
 - **FR-JSON-44.** The limits of `ReadOptions` must work for jCal as in
   FR-JSON-15.
 
@@ -339,11 +352,19 @@ cover this, so there is a rule of our own.
 - **FR-JSON-46.** A calendar that the ICS writer accepts must be equal after
   `parser.jcal(serializer.jcal(calendar))`, compared by `toJSON()`, with the
   exceptions of FR-JSON-47.
-- **FR-JSON-47.** Only these things may change on the way through jCal: a time
-  zone or a default `PRODID` that the writer adds, the form of a number (`+5`
-  becomes `5`, `1.0` becomes `1`), the encoding of FR-JSON-41, the case of type
-  names, a `VALUE` equal to the default type, and equivalent escapes such as
-  `\N` and `\n`.
+- **FR-JSON-47.** Only these things may change on the way through jCal:
+  - a time zone or a default `PRODID` that the writer adds;
+  - the form of a number: `+5` becomes `5`, `1.0` becomes `1`, and a `FLOAT`
+    keeps only the digits that a JavaScript number can hold;
+  - the encoding of FR-JSON-41;
+  - the case of type names, of `TRUE` and `FALSE`, and of the names of rule
+    parts;
+  - a `VALUE` equal to the default type, and `VALUE=UNKNOWN`, which are left
+    out;
+  - equivalent escapes, such as `\N` and `\n`, or `\x` and `\\x`;
+  - a raw value that has the jCal form under an explicit `VALUE`, which gets the
+    form of ICS: `X-A;VALUE=DATE:2026-01-05` becomes `X-A;VALUE=DATE:20260105`.
+    The same applies to `DATE-TIME`, `TIME`, `UTC-OFFSET` and `PERIOD`.
 - **FR-JSON-48.** ICS that is read without a report and converted to jCal and
   back must give the same dates, texts, parameters and order of repeated
   properties as the source. Excepted are the case changed by FR-EVENT-5,

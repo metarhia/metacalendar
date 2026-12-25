@@ -65,6 +65,10 @@ inside one calendar (3.2.19).
   equal, including the case of letters.
 - **FR-ZONE-11.** An offset such as `+02:00` must not count as an IANA name.
   Some Node.js versions accept it in `Intl` and others do not.
+- **FR-ZONE-50.** Names that only ICU knows must not count as IANA names: the
+  short ones, such as `BST`, `IST` and `PST`, and all that start with
+  `SystemV/`. `Intl` accepts them with a meaning that a user does not expect:
+  `BST` is `Asia/Dhaka` there, not British Summer Time. `EST` is an IANA name.
 - **FR-ZONE-12.** A name with the prefix `/` must not be shortened to find an
   IANA name inside it.
 - **FR-ZONE-13.** Reading, `toJSON` and writing of own JSON must not throw
@@ -98,9 +102,12 @@ may have `RRULE` and `RDATE`.
   an observance without `DTSTART`, `TZOFFSETFROM` or `TZOFFSETTO`, the error
   must be `MISSING_PROPERTY`. The lookup does not go on to `Intl`: a silent
   change of the source could move the event.
-- **FR-ZONE-23.** The search for onsets must examine at most 1 000 000 candidate
-  dates in one call of `toInstant`, and then throw `LIMIT_EXCEEDED`. Inside a
-  query they count as steps of the [query](recurrence.md#window-and-step-limit).
+- **FR-ZONE-23.** The search for onsets must take at most 1 000 000
+  [steps](recurrence.md#window-and-step-limit) in one call of `toInstant`, and
+  then throw `LIMIT_EXCEEDED`. Inside a query they count as steps of the query.
+- **FR-ZONE-51.** Each search in a `VTIMEZONE` with more than 100 rules must
+  take 100 more steps for each rule above 100. To start a rule costs more time
+  than its few steps show, and only hostile data has so many.
 
 ## Offset from Intl
 
@@ -178,11 +185,14 @@ added later to a calendar that keeps this `VTIMEZONE`.
 - **FR-ZONE-40.** Inside the range, but not after the horizon, a built
   `VTIMEZONE` must give the same offset as `Intl` for every instant. The horizon
   counts from the latest `DTSTART`, `RDATE` or `RECURRENCE-ID` in the zone.
-- **FR-ZONE-41.** Changes that repeat by one yearly
-  rule through the whole horizon must be written as an `RRULE` without `UNTIL`.
-- **FR-ZONE-42.** Changes that do not repeat by one
-  yearly rule, as in `Africa/Casablanca`, must be written as single onsets
-  through the horizon.
+- **FR-ZONE-41.** Changes that repeat by one yearly rule from some year to the
+  end of the horizon must be written as an `RRULE` without `UNTIL` that starts
+  in that year. At least the last 4 years must be regular, because a shorter
+  series may be regular by accident.
+- **FR-ZONE-42.** Changes before that year, and all changes of a zone without
+  such a rule, as in `Africa/Casablanca`, must be written as single onsets
+  through the horizon. Onsets with the same two offsets must be one observance:
+  the first is its `DTSTART`, the others are its `RDATE`.
 - **FR-ZONE-43.** A zone without changes in the range must have one `STANDARD`
   observance with equal `TZOFFSETFROM` and `TZOFFSETTO`.
 - **FR-ZONE-44.** Of two offsets that alternate, the larger one must be
@@ -193,6 +203,11 @@ added later to a calendar that keeps this `VTIMEZONE`.
   ([RFC 5546](https://www.rfc-editor.org/rfc/rfc5546), 3.1.2).
 - **FR-ZONE-47.** The result must depend only on the calendar and the zone data,
   not on the current date.
+
+A rule may need more than `BYMONTH` and `BYDAY`. In `Africa/Cairo` summer time
+ends at the midnight after the last Thursday of October, which may be 1
+November. The rule for it is
+`FREQ=YEARLY;BYYEARDAY=-61,-62,-63,-64,-65,-66,-67;BYDAY=FR`.
 
 The horizon of 20 years is a choice of this library, not of RFC 5545. The RFC
 requires valid data for all instances (3.6.5), which is not possible for a

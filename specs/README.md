@@ -13,10 +13,10 @@ built this way. Guides and background are in [docs/](../docs/README.md).
 
 ## Status
 
-The package is a template: none of this is implemented yet. A page describes
-the target behaviour, and [plan.md](plan.md) says in which milestone it
-arrives. From the milestone that implements a page, the page and the code
-change in the same pull request.
+Milestones M0 to M5 are implemented on the branch `implementation`. Version 1.0
+is not reached: [plan.md](plan.md) shows the tasks that are left. The pages
+describe the behaviour of the code, and a page and the code change in the same
+pull request. The numbers in [nfr.md](product/nfr.md) are still targets.
 
 ## Identifiers
 

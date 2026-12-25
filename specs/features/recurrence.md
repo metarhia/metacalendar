@@ -40,6 +40,10 @@ Section numbers are of [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545).
 
 - **FR-RECUR-1.** The reader must accept the parts in any order, and the writer
   must write `FREQ` first (3.3.10).
+- **FR-RECUR-92.** The text of a rule must be read without case, and numbers
+  must be kept without a plus sign and leading zeros: `byday=+1mo` gives `1MO`
+  in `byDay` and is written as `BYDAY=1MO`. In data of the constructor only the
+  form `1MO` is valid.
 - **FR-RECUR-2.** A value or a combination outside the table must be
   `INVALID_VALUE`, thrown by the reader and by the constructor.
 - **FR-RECUR-3.** `BYDAY` with a number together with `BYWEEKNO` must be
@@ -87,6 +91,9 @@ error by FR-RECUR-2.
   part of `BYMONTH`, `BYWEEKNO`, `BYYEARDAY`, `BYMONTHDAY` and `BYDAY`.
 - **FR-RECUR-12.** A missing hour, minute or second must come from `DTSTART`,
   when it is a part smaller than the period.
+- **FR-RECUR-93.** The second 60 in `BYSECOND` must be expanded as 59, as in
+  [FR-ZONE-7](time-zones.md#kinds-of-time), and `BYSECOND=59,60` must give one
+  instance. The number 60 must stay in `bySecond` and must be written back.
 - **FR-RECUR-13.** Without any part that selects days, the day must come from
   `DTSTART`: the weekday for `WEEKLY`, the day of the month for `MONTHLY` and
   `YEARLY`.
@@ -303,6 +310,13 @@ is a choice of this library.
 
 A step is one period that is examined, and one more for each candidate date-time
 in it. `DTSTART`, `RDATE` values and overrides are not steps.
+
+The real count may be lower: periods that a limit such as `BYMONTH` or `BYHOUR`
+excludes are passed in one step when `FREQ` is `HOURLY`, `MINUTELY` or
+`SECONDLY`, and candidates on days before the window are not counted. It may be
+higher too: a rule is examined again for each `THISANDFUTURE` range, and the
+search in a [`VTIMEZONE`](time-zones.md#offset-from-a-vtimezone) takes steps.
+The exact number is not a contract.
 
 - **FR-RECUR-79.** All events of a query must share one count of steps. The
   default limit must be 1 000 000.

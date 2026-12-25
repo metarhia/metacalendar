@@ -1,0 +1,99 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const metacalendar = require('..');
+
+const { Calendar, CalendarEvent, parser, serializer } = metacalendar;
+
+const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
+const stamp = utc('2026-01-01T00:00:00');
+const createData = () => ({
+  uid: '1',
+  start: utc('2026-01-05T09:00:00'),
+  stamp,
+  summary: 'Call',
+  attendees: [{ address: 'mailto:marcus@metarhia.com' }],
+});
+const query = { from: new Date('2026-01-01'), to: new Date('2026-02-01') };
+
+test('NFR-15: exports', () => {
+  const names = ['Calendar', 'CalendarError', 'CalendarEvent'];
+  const expected = [...names, 'parser', 'serializer'];
+  assert.deepStrictEqual(Object.keys(metacalendar).sort(), expected);
+  for (const table of [parser, serializer]) {
+    assert.deepStrictEqual(Object.keys(table), ['ics', 'json', 'jcal']);
+  }
+});
+
+test('FR-JSON-1 FR-EVENT-15: data is copied in both directions', () => {
+  const data = createData();
+  const event = new CalendarEvent(data);
+  data.attendees[0].address = 'mailto:other@metarhia.com';
+  assert.deepStrictEqual(event.toJSON(), createData());
+  event.toJSON().attendees.length = 0;
+  assert.strictEqual(event.attendees.length, 1);
+  const calendar = new Calendar({ events: [createData()] });
+  calendar.toJSON().events[0].summary = 'Other';
+  assert.strictEqual(calendar.events[0].summary, 'Call');
+});
+
+test('FR-JSON-2 FR-JSON-3: serializer.json and version', () => {
+  const calendar = new Calendar({ events: [createData()] });
+  assert.strictEqual(serializer.json(calendar), JSON.stringify(calendar));
+  assert.strictEqual(Object.keys(calendar.toJSON())[0], 'version');
+  assert.ok(!('version' in calendar.events[0].toJSON()));
+});
+
+test('FR-EVENT-53..55: event as a file', () => {
+  const event = new CalendarEvent(createData());
+  const calendar = new Calendar({ events: [event.toJSON()] });
+  assert.strictEqual(event.toICS(), calendar.toICS());
+  const named = new Calendar({ ...calendar.toJSON(), method: 'PUBLISH' });
+  const copy = CalendarEvent.fromICS(named.toICS());
+  assert.deepStrictEqual(copy.toJSON(), event.toJSON());
+});
+
+test('FR-RECUR-62: cancelled event', () => {
+  const data = { ...createData(), status: 'CANCELLED' };
+  const event = new CalendarEvent(data);
+  const calendar = new Calendar({ events: [data] });
+  const [occurrence] = event.occurrences(query);
+  assert.strictEqual(occurrence.event, event);
+  assert.deepStrictEqual([...calendar.occurrences(query)], []);
+});
+
+test('Changed fields are validated when they are used', () => {
+  const calendar = new Calendar({ events: [createData()] });
+  calendar.events[0].status = 'WRONG';
+  const expected = { code: 'INVALID_VALUE' };
+  assert.throws(() => calendar.toICS(), expected);
+  assert.throws(() => JSON.stringify(calendar), expected);
+});
+
+test('Wrong arguments are TypeError', () => {
+  const calendar = new Calendar({ events: [createData()] });
+  const [event] = calendar.events;
+  const { from, to } = query;
+  const cases = [
+    () => calendar.occurrences(),
+    () => calendar.occurrences({ from }),
+    () => calendar.occurrences({ from, to: '2026-02-01' }),
+    () => calendar.occurrences({ from, to: new Date(NaN) }),
+    () => calendar.occurrences({ from, to, steps: 0 }),
+    () => calendar.occurrences({ from, to, zones: 'other' }),
+    () => event.occurrences({ from, to, zone: 1 }),
+    () => calendar.freeBusy({ from, to, address: 1 }),
+    () => calendar.toFreeBusy(1, query),
+    () => calendar.request(),
+    () => calendar.reply('1', 'mailto:marcus@metarhia.com'),
+    () => calendar.cancel(1),
+    () => calendar.apply({ events: [] }),
+    () => calendar.toInstant(null),
+    () => serializer.ics(calendar.toJSON()),
+    () => parser.ics(null),
+    () => new Calendar(null),
+    () => new CalendarEvent(),
+  ];
+  for (const fn of cases) assert.throws(fn, TypeError, String(fn));
+});
