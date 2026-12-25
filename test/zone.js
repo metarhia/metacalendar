@@ -7,11 +7,16 @@ const { Zones, isSystemZone } = require('../lib/zone.js');
 const { indexZones, hasSameOffsets } = require('../lib/zone.js');
 const { buildZone } = require('../lib/zone-builder.js');
 const { Steps } = require('../lib/recurrence.js');
-const { toWall, parseDuration } = require('../lib/time.js');
-const { utc, zoned, floating, day } = require('../tools/testing.js');
+const { HOUR, DAY, toWall, parseDuration } = require('../lib/time.js');
+const {
+  utc,
+  zoned,
+  floating,
+  day,
+  failure,
+  intlWall,
+} = require('../tools/testing.js');
 
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 const YEAR = 366 * DAY;
 
 const NAMES = [
@@ -117,31 +122,7 @@ const newYork = (tzid) =>
     ),
   );
 
-const formatters = new Map();
-
-// The full local time of Intl, independent of the way the module reads it
-const intlOffset = (name, instant) => {
-  let formatter = formatters.get(name);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: name,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-    });
-    formatters.set(name, formatter);
-  }
-  const fields = {};
-  for (const { type, value } of formatter.formatToParts(instant)) {
-    fields[type] = Number(value);
-  }
-  const { year, month, day, hour, minute, second } = fields;
-  return Date.UTC(year, month - 1, day, hour, minute, second) - instant;
-};
+const intlOffset = (name, instant) => intlWall(name, instant) - instant;
 
 const offsetOf = (zones, name, instant) =>
   zones.instantToWall(instant, name) - instant;
@@ -162,8 +143,6 @@ const linesOf = ({ name, properties }) => [
   name,
   ...properties.map((item) => `${item.name}:${item.value}`),
 ];
-
-const fails = (code) => ({ name: 'CalendarError', code });
 
 test('FR-ZONE-1: utc does not depend on zones', () => {
   const components = [fixed('UTC', '+0300')];
@@ -190,7 +169,7 @@ test('FR-ZONE-3 FR-ZONE-4: floating and date use the option', () => {
 
 test('FR-ZONE-5 FR-ZONE-6 FR-ZONE-49 AC-29: option is required', () => {
   const zones = new Zones({ components: [fixed('Office', '+0330')] });
-  const required = fails('ZONE_REQUIRED');
+  const required = failure('ZONE_REQUIRED');
   const local = floating('2026-01-05T09:00:00');
   assert.throws(() => zones.toInstant(local), required);
   assert.throws(() => zones.toInstant(day('2026-01-05')), required);
@@ -219,7 +198,7 @@ test('FR-ZONE-8 FR-ZONE-10 AC-29: unknown names', () => {
   const zones = new Zones({ components: [fixed('Office', '+0330')] });
   for (const name of ['Nowhere', 'office', 'Office ']) {
     const time = zoned('2026-01-05T09:00:00', name);
-    assert.throws(() => zones.toInstant(time), fails('UNKNOWN_ZONE'));
+    assert.throws(() => zones.toInstant(time), failure('UNKNOWN_ZONE'));
   }
 });
 
@@ -251,7 +230,7 @@ test('FR-ZONE-11 FR-ZONE-12: names that are not IANA zones', () => {
 });
 
 test('FR-ZONE-14: option is looked up only in Intl', () => {
-  const unknown = fails('UNKNOWN_ZONE');
+  const unknown = failure('UNKNOWN_ZONE');
   const components = [fixed('Office', '+0330'), fixed('Europe/Kyiv', '+0900')];
   assert.throws(() => new Zones({ components, zone: 'Office' }), unknown);
   assert.throws(() => new Zones({ zone: '+02:00' }), unknown);
@@ -378,13 +357,13 @@ test('FR-ZONE-22: broken VTIMEZONE', () => {
   for (const component of broken) {
     // Without a need for an instant there is no error
     const zones = new Zones({ components: [component] });
-    assert.throws(() => zones.toInstant(time), fails('MISSING_PROPERTY'));
+    assert.throws(() => zones.toInstant(time), failure('MISSING_PROPERTY'));
     const system = new Zones({ components: [component], order: 'system' });
     assert.strictEqual(iso(system.toInstant(time)), '2026-01-05T07:00:00Z');
   }
   for (const offset of ['0200', '+2', '+2400', '+0260', 'x']) {
     const zones = new Zones({ components: [fixed(name, offset)] });
-    assert.throws(() => zones.toInstant(time), fails('INVALID_VALUE'));
+    assert.throws(() => zones.toInstant(time), failure('INVALID_VALUE'));
   }
 });
 
@@ -404,7 +383,7 @@ test('FR-ZONE-23: limit of candidates', () => {
   const time = zoned('2026-01-05T09:00:00', 'Office');
   const zones = new Zones({ components: [everySecond()] });
   for (let i = 0; i < 2; i++) {
-    assert.throws(() => zones.toInstant(time), fails('LIMIT_EXCEEDED'));
+    assert.throws(() => zones.toInstant(time), failure('LIMIT_EXCEEDED'));
   }
 });
 
@@ -413,7 +392,7 @@ test('FR-ZONE-23: steps are shared with the query', () => {
   const time = zoned('2026-01-05T09:00:00', 'Office');
   const steps = new Steps(10);
   const zones = new Zones({ components, steps });
-  assert.throws(() => zones.toInstant(time), fails('LIMIT_EXCEEDED'));
+  assert.throws(() => zones.toInstant(time), failure('LIMIT_EXCEEDED'));
   const enough = new Zones({ components, steps: new Steps(1000) });
   const instant = enough.toInstant(time);
   assert.strictEqual(iso(instant), '2026-01-05T14:00:00Z');
@@ -452,7 +431,7 @@ test('FR-ZONE-23: very many observances', () => {
   assert.strictEqual(wall, instant + HOUR);
   const zones = build(50000);
   const run = () => zones.instantToWall(instant, 'Office');
-  assert.throws(run, fails('LIMIT_EXCEEDED'));
+  assert.throws(run, failure('LIMIT_EXCEEDED'));
 });
 
 test('FR-ZONE-24 FR-ZONE-25 FR-ZONE-48: offsets of Intl', () => {
@@ -539,7 +518,7 @@ test('FR-ZONE-29 FR-ZONE-30 FR-ZONE-31: durations', () => {
     assert.strictEqual(iso(instant), expected, duration);
   }
   const wrong = () => add(zones, utc('2026-01-01T00:00:00'), 'P1Y');
-  assert.throws(wrong, fails('INVALID_VALUE'));
+  assert.throws(wrong, failure('INVALID_VALUE'));
 });
 
 test('FR-ZONE-32: a day in UTC', () => {
@@ -732,8 +711,8 @@ test('FR-ZONE-47: the last years', () => {
 });
 
 test('FR-ZONE-37: unknown zone can not be built', () => {
-  assert.throws(() => buildZone('Nowhere', 0, 0), fails('UNKNOWN_ZONE'));
-  assert.throws(() => buildZone('+02:00', 0, 0), fails('UNKNOWN_ZONE'));
+  assert.throws(() => buildZone('Nowhere', 0, 0), failure('UNKNOWN_ZONE'));
+  assert.throws(() => buildZone('+02:00', 0, 0), failure('UNKNOWN_ZONE'));
 });
 
 test('FR-ZONE-10: the first of zones with one name is used', () => {

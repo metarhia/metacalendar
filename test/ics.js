@@ -5,7 +5,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize } = require('../lib/format/ics.js');
-const { plain, listFixtures, loadFixture } = require('../tools/testing.js');
+const { plain, failure, collect } = require('../tools/testing.js');
+const { listFixtures, loadFixture } = require('../tools/testing.js');
 
 const text = (...lines) => lines.map((line) => `${line}\r\n`).join('');
 
@@ -16,19 +17,11 @@ const calendar = (...lines) =>
     ...['DTSTART:20260105T090000Z', ...lines, 'END:VEVENT', 'END:VCALENDAR'],
   );
 
-const read = (source) => {
-  const problems = [];
-  const onProblem = ({ code, line }) => void problems.push([code, line]);
-  return { data: parse(source, { onProblem }), problems };
-};
-
-const names = listFixtures()
-  .filter((name) => name.endsWith('.ics'))
-  .sort();
+const read = (source) => collect((onProblem) => parse(source, { onProblem }));
 
 test('AC-12 AC-49 FR-ICS-83 NFR-1 NFR-2: round trip of fixtures', () => {
   let count = 0;
-  for (const name of names) {
+  for (const name of listFixtures()) {
     if (name.startsWith('deviation-')) continue;
     count++;
     const { data, problems } = read(loadFixture(name));
@@ -42,7 +35,7 @@ test('AC-12 AC-49 FR-ICS-83 NFR-1 NFR-2: round trip of fixtures', () => {
 });
 
 test('FR-ICS-6 FR-ICS-66: each deviation is reported or thrown', () => {
-  for (const name of names) {
+  for (const name of listFixtures()) {
     if (!name.startsWith('deviation-')) continue;
     const source = loadFixture(name);
     const { problems } = read(source);
@@ -50,7 +43,7 @@ test('FR-ICS-6 FR-ICS-66: each deviation is reported or thrown', () => {
     const [[code, line]] = problems;
     const onProblem = () => assert.fail('must not be called');
     const strict = () => parse(source, { strict: true, onProblem });
-    assert.throws(strict, { name: 'CalendarError', code, line }, name);
+    assert.throws(strict, failure(code, line), name);
   }
 });
 

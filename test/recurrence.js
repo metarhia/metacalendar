@@ -5,13 +5,12 @@ const assert = require('node:assert');
 const { toWall, fromWall, parseDateTime } = require('../lib/time.js');
 const { SECOND, HOUR, DAY } = require('../lib/time.js');
 const recurrence = require('../lib/recurrence.js');
-const { KYIV } = require('../tools/testing.js');
+const { KYIV, NEW_YORK, failure, intlWall } = require('../tools/testing.js');
 
 const { parseRule, formatRule, checkRule, expand, Steps } = recurrence;
 
-const INVALID = { name: 'CalendarError', code: 'INVALID_VALUE' };
-const LIMIT = { name: 'CalendarError', code: 'LIMIT_EXCEEDED' };
-const NEW_YORK = 'America/New_York';
+const INVALID = failure('INVALID_VALUE');
+const LIMIT = failure('LIMIT_EXCEEDED');
 
 const wall = (value) => {
   const text = value.includes('T') ? value : `${value}T09:00`;
@@ -19,24 +18,7 @@ const wall = (value) => {
 };
 
 const createZone = (timeZone) => {
-  const format = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  });
-  const toLocal = (instant) => {
-    const parts = {};
-    for (const { type, value } of format.formatToParts(instant)) {
-      parts[type] = Number(value);
-    }
-    const { year, month, day, hour, minute, second } = parts;
-    return Date.UTC(year, month - 1, day, hour, minute, second);
-  };
+  const toLocal = (instant) => intlWall(timeZone, instant);
   const toInstant = (local) => {
     const offsets = [local - DAY, local + DAY].map(
       (instant) => toLocal(instant) - instant,

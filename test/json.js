@@ -6,12 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize, parseEvent } = require('../lib/format/json.js');
 const ics = require('../lib/format/ics.js');
+const { utc, zoned, failure } = require('../tools/testing.js');
 const { listFixtures, loadFixture } = require('../tools/testing.js');
 
-const FORMAT = { name: 'CalendarError', code: 'INVALID_FORMAT', line: 0 };
-const LIMIT = { name: 'CalendarError', code: 'LIMIT_EXCEEDED', line: 0 };
+const FORMAT = failure('INVALID_FORMAT');
+const LIMIT = failure('LIMIT_EXCEEDED');
 
-const START = { kind: 'utc', value: '2026-01-05T09:00:00', zone: 'UTC' };
+const START = utc('2026-01-05T09:00:00');
 const EVENT = { uid: '1', start: START };
 
 const write = (fields) => JSON.stringify({ version: 1, ...fields });
@@ -31,8 +32,7 @@ test('FR-JSON-2..8 FR-JSON-16: the example of the specification', () => {
 test('FR-JSON-3 FR-JSON-9: nothing is added', () => {
   assert.strictEqual(serialize({}), '{"version":1}');
   assert.deepStrictEqual(parse('{"version":1}'), {});
-  const zone = 'Nowhere';
-  const start = { kind: 'zoned', value: '2026-01-05T09:00:00', zone };
+  const start = zoned('2026-01-05T09:00:00', 'Nowhere');
   const text = withEvent({ start });
   assert.strictEqual(serialize(parse(text)), text);
 });

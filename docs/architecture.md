@@ -20,11 +20,12 @@ reasons are in [ADR-1](../specs/adr/001-layers.md), public types in the
 
 | File              | Exports                                                                         |
 | ----------------- | ------------------------------------------------------------------------------- |
-| `error.js`        | `CalendarError`, `invalid`, `missing`, `readLimits`, `createReport`             |
+| `error.js`        | `CalendarError` and its makers, `readLimits`, `createReport`                    |
 | `line.js`         | `readLines`, `parseLine`, `formatLine`, checks of names and raw values          |
 | `value.js`        | Escaping, `splitText`, types of properties, `isURI`, `sameAddress`              |
 | `component.js`    | `parseTree`, `formatTree`, `createProperty`, copies, `readZoneName`             |
 | `time.js`         | Date-time records, wall time, durations, calendar arithmetic                    |
+| `heap.js`         | `Heap`: a queue with the least item first                                       |
 | `recurrence.js`   | `parseRule`, `formatRule`, `checkRule`, `expand`, `Steps`, tables of rule parts |
 | `zone.js`         | `Zones`, `isSystemZone`, `indexZones`, `hasSameOffsets`                         |
 | `zone-builder.js` | `buildZone`: a `VTIMEZONE` from `Intl`                                          |

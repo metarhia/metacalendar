@@ -5,6 +5,7 @@
 const os = require('node:os');
 const v8 = require('node:v8');
 const { parseTree, formatTree } = require('../lib/component.js');
+const { createProperty } = require('../lib/component.js');
 const { formatText } = require('../lib/value.js');
 const { Calendar } = require('..');
 
@@ -13,8 +14,6 @@ const WARM_UP = 10;
 const RUNS = 20;
 
 const ignore = () => {};
-
-const createProperty = (name, value, params = {}) => ({ name, params, value });
 
 const createEvent = (index) => {
   const text = `Встреча ${index}; agenda, notes 📅\n`.repeat(3);

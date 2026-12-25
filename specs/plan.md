@@ -156,6 +156,7 @@ Specification: [free-busy.md](features/free-busy.md),
 | --- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
 | Q4  | Is the own JSON a contract for storage, or only between our parts?                                        | M2     | A contract, so it has a `version`                                       |
 | Q7  | Reading 10 MiB takes 16 times its size in memory, the target is 10. A streaming reader or another target? | M6     | Raise the target: such calendars are rare, and `limits.length` protects |
+| Q8  | The package is 202 kB unpacked, the target NFR-13 is 150 kB. Another target?                              | M6     | 220 kB: the code has no dependencies, and the target was a guess        |
 
 ## Answered questions
 

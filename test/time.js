@@ -4,7 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const time = require('../lib/time.js');
 
-const INVALID = { name: 'CalendarError', code: 'INVALID_VALUE' };
+const { failure } = require('../tools/testing.js');
+
+const INVALID = failure('INVALID_VALUE');
 
 test('time: parse and format date-time', () => {
   const cases = [

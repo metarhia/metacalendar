@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const metacalendar = require('..');
 const {
+  NEW_YORK,
   utc,
   day,
   zoned,
@@ -14,7 +15,6 @@ const {
 const { Calendar, CalendarEvent, CalendarError } = metacalendar;
 const { parser, serializer } = metacalendar;
 
-const NEW_YORK = 'America/New_York';
 const ORGANIZER = 'mailto:marcus@metarhia.com';
 const LUCIUS = 'mailto:lucius@metarhia.com';
 const FAUSTINA = 'mailto:faustina@metarhia.com';

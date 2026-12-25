@@ -11,13 +11,14 @@ const {
   floating,
   day,
   plain,
+  failure,
 } = require('../tools/testing.js');
 
 const { checkEvent, checkCalendar, parseDates } = schema;
-const { isRecord, readExtraDates, isRange, revisionOf, isNewer } = schema;
+const { isRecord, readDates, isRange, revisionOf, isNewer } = schema;
 
-const INVALID = { name: 'CalendarError', code: 'INVALID_VALUE', line: 0 };
-const MISSING = { name: 'CalendarError', code: 'MISSING_PROPERTY', line: 0 };
+const INVALID = failure('INVALID_VALUE');
+const MISSING = failure('MISSING_PROPERTY');
 
 const START = utc('2026-01-05T09:00:00');
 const END = utc('2026-01-05T10:00:00');
@@ -492,10 +493,10 @@ test('schema: dates in extra', () => {
     property('RDATE', '20260107', params),
     property('EXDATE', '20260108', params),
   ];
-  const dates = readExtraDates({ extra }, 'EXDATE');
+  const dates = readDates({ extra }, 'EXDATE');
   const values = dates.map(({ value }) => value);
   assert.deepStrictEqual(values, ['2026-01-05', '2026-01-06', '2026-01-08']);
-  assert.deepStrictEqual(readExtraDates({}, 'EXDATE'), []);
+  assert.deepStrictEqual(readDates({}, 'EXDATE'), []);
 });
 
 test('schema: override of a range', () => {

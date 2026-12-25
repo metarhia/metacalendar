@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createReport } = require('../lib/error.js');
 const component = require('../lib/component.js');
+const { failure, collect } = require('../tools/testing.js');
 const { listFixtures, loadFixture } = require('../tools/testing.js');
 
 const { parseTree, formatTree, copyProperty, copyComponent } = component;
@@ -16,8 +17,8 @@ const wrap = (...lines) =>
   ['BEGIN:VCALENDAR', ...lines, 'END:VCALENDAR', ''].join('\r\n');
 
 const throws = (text, code, line, options) => {
-  const expected = { name: 'CalendarError', code, line };
-  assert.throws(() => parseTree(text, options, ignore), expected);
+  const read = () => parseTree(text, options, ignore);
+  assert.throws(read, failure(code, line));
 };
 
 const createNode = (name, properties = [], components = []) => ({
@@ -60,7 +61,7 @@ test('FR-ICS-3: text without a calendar', () => {
   ];
   for (const text of cases) {
     for (const report of [ignore, strict]) {
-      const expected = { name: 'CalendarError', code: 'NO_CALENDAR' };
+      const expected = failure('NO_CALENDAR');
       assert.throws(() => parseTree(text, {}, report), expected);
     }
   }
@@ -75,12 +76,12 @@ test('FR-ICS-4: several calendars', () => {
 });
 
 test('FR-ICS-5: problems come in order and synchronously', () => {
-  const codes = [];
-  const onProblem = ({ code, line }) => codes.push([code, line]);
   const long = `A:${'x'.repeat(74)}`;
   const text = `BEGIN:VCALENDAR\r\n${long}\r\n\r\nB:1\nEND:VCALENDAR\r\n`;
-  parseTree(text, {}, createReport({ onProblem }));
-  assert.deepStrictEqual(codes, [
+  const { problems } = collect((onProblem) =>
+    parseTree(text, {}, createReport({ onProblem })),
+  );
+  assert.deepStrictEqual(problems, [
     ['LINE_LENGTH', 2],
     ['BLANK_LINE', 3],
     ['LINE_ENDING', 4],
@@ -222,7 +223,7 @@ test('FR-ICS-67 FR-ICS-73 FR-ICS-81: writing of a tree', () => {
 });
 
 test('FR-ICS-70 FR-ICS-74: the writer refuses a broken tree', () => {
-  const invalid = { name: 'CalendarError', code: 'INVALID_VALUE' };
+  const invalid = failure('INVALID_VALUE');
   const nodes = [
     createNode('vcalendar'),
     createNode('X\r\nA:1'),

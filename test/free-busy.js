@@ -7,7 +7,7 @@ const { parseRule } = require('../lib/recurrence.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { freeBusy, toFreeBusy } = require('../lib/free-busy.js');
 const ics = require('../lib/format/ics.js');
-const { KYIV, utc, day } = require('../tools/testing.js');
+const { KYIV, utc, day, property } = require('../tools/testing.js');
 
 const MARCUS = 'mailto:marcus@example.com';
 
@@ -26,8 +26,6 @@ const createEvent = (start, end, fields = {}) => ({
 
 const TENTATIVE = { status: 'TENTATIVE' };
 const CANCELLED = { status: 'CANCELLED' };
-
-const property = (name, value, params = {}) => ({ name, params, value });
 
 const createSource = (...properties) => ({
   components: [{ name: 'VFREEBUSY', properties, components: [] }],

@@ -6,7 +6,10 @@ const { CalendarError, createReport } = require('../lib/error.js');
 const { parseTree, formatTree } = require('../lib/component.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { readCalendar, writeCalendar } = require('../lib/format/tree.js');
-const { KYIV, zoned, plain } = require('../tools/testing.js');
+const testing = require('../tools/testing.js');
+
+const { KYIV, utc, zoned, floating, day, plain, property } = testing;
+const { failure, collect } = testing;
 
 const HEAD = ['VERSION:2.0', 'PRODID:-//Example//Test//EN'];
 const REQUIRED = ['UID:1', 'DTSTAMP:20260101T000000Z'];
@@ -32,9 +35,9 @@ const readTree = (lines, options) =>
   readText(lines.map((line) => `${fold(line)}\r\n`).join(''), options);
 
 const read = (lines) => {
-  const problems = [];
-  const onProblem = ({ code, line }) => void problems.push([code, line]);
-  const data = readTree(lines, { onProblem });
+  const { data, problems } = collect((onProblem) =>
+    readTree(lines, { onProblem }),
+  );
   // What the reader gives must follow the rules of the constructor
   assert.deepStrictEqual(checkCalendar(data), data);
   return { data, problems };
@@ -61,18 +64,12 @@ const formatComponent = ({ name, properties, components }) => [
 
 const write = (data) => formatComponent(writeCalendar(data));
 
-const START = { kind: 'utc', value: '2026-01-05T09:00:00', zone: 'UTC' };
+const START = utc('2026-01-05T09:00:00');
 const EVENT = { uid: '1', stamp: START, start: START };
 
 const writeEvent = (fields) => write({ events: [{ ...EVENT, ...fields }] });
-const property = (name, value, params = {}) => ({ name, params, value });
-
 const refuse = (data, code) =>
-  assert.throws(
-    () => writeCalendar(data),
-    { name: 'CalendarError', code, line: 0 },
-    JSON.stringify(data),
-  );
+  assert.throws(() => writeCalendar(data), failure(code), JSON.stringify(data));
 const refuseEvent = (fields, code) =>
   refuse({ events: [{ ...EVENT, ...fields }] }, code);
 
@@ -97,7 +94,7 @@ test('FR-EVENT-1..3 FR-ICS-80 FR-ICS-81: table of an event', () => {
     uid: '1',
     start: START,
     duration: 'PT60M',
-    stamp: { kind: 'utc', value: '2026-01-01T00:00:00', zone: 'UTC' },
+    stamp: utc('2026-01-01T00:00:00'),
     summary: '',
     description: 'a',
     location: 'Room',
@@ -223,7 +220,7 @@ test('FR-ICS-57 AC-56: TZID of a DATE is ignored', () => {
   const source = wrap(...HEAD, ...vevent(...REQUIRED, ...lines));
   const { data, problems } = read(source);
   assert.deepStrictEqual(problems, [['INVALID_VALUE', 7]]);
-  const start = { kind: 'date', value: '2026-01-05', zone: '' };
+  const start = day('2026-01-05');
   assert.deepStrictEqual(data.events[0].start, start);
   const output = write(data);
   assert.ok(output.includes('DTSTART;VALUE=DATE:20260105'));
@@ -404,7 +401,7 @@ test('FR-ICS-82: order of parameters', () => {
   };
   const output = writeEvent({
     attendees: [attendee],
-    recurrenceId: { kind: 'date', value: '2026-01-05', zone: '' },
+    recurrenceId: day('2026-01-05'),
     include: [{ start: zoned('2026-01-06T09:00:00'), duration: 'PT1H' }],
     params: { 'RECURRENCE-ID': { RANGE: ['THISANDFUTURE'] } },
   });
@@ -448,10 +445,9 @@ test('FR-EVENT-50 FR-RECUR-45: periods', () => {
     'RDATE;VALUE=PERIOD:20260107T090000Z/20260107T100000Z',
   ];
   const { include } = readEvent(...lines);
-  const at = (value) => ({ kind: 'utc', value, zone: 'UTC' });
   assert.deepStrictEqual(include, [
-    { start: at('2026-01-06T09:00:00'), duration: 'PT60M' },
-    { start: at('2026-01-07T09:00:00'), end: at('2026-01-07T10:00:00') },
+    { start: utc('2026-01-06T09:00:00'), duration: 'PT60M' },
+    { start: utc('2026-01-07T09:00:00'), end: utc('2026-01-07T10:00:00') },
   ]);
   const output = writeEvent({ include });
   for (const line of lines) assert.ok(output.includes(line), line);
@@ -713,12 +709,10 @@ test('FR-ZONE-33 FR-ZONE-34 FR-ZONE-36 FR-ZONE-39: zones', () => {
   const kept = writeCalendar({ events, zones });
   assert.deepStrictEqual(findZones(kept), ['Unused', KYIV, 'Europe/London']);
   assert.deepStrictEqual(plain(kept.components.slice(0, 2)), zones);
-  const floating = { kind: 'floating', value: '2026-01-05T09:00:00', zone: '' };
-  const date = { kind: 'date', value: '2026-01-05', zone: '' };
   const others = [
     EVENT,
-    { ...EVENT, start: floating },
-    { ...EVENT, start: date },
+    { ...EVENT, start: floating('2026-01-05T09:00:00') },
+    { ...EVENT, start: day('2026-01-05') },
   ];
   assert.deepStrictEqual(findZones(writeCalendar({ events: others })), []);
 });

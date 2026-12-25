@@ -6,13 +6,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize } = require('../lib/format/jcal.js');
 const ics = require('../lib/format/ics.js');
-const { plain, listFixtures, loadFixture } = require('../tools/testing.js');
+const testing = require('../tools/testing.js');
+
+const { utc, zoned, day, plain, property, failure, collect } = testing;
+const { listFixtures, loadFixture } = testing;
 
 const PRODUCT = '-//Example//Test//EN';
 
-const FORMAT = { name: 'CalendarError', code: 'INVALID_FORMAT', line: 0 };
-const VALUE = { name: 'CalendarError', code: 'INVALID_VALUE', line: 0 };
-const LIMIT = { name: 'CalendarError', code: 'LIMIT_EXCEEDED', line: 0 };
+const FORMAT = failure('INVALID_FORMAT');
+const VALUE = failure('INVALID_VALUE');
+const LIMIT = failure('LIMIT_EXCEEDED');
 
 const HEAD = [
   ['version', {}, 'text', '2.0'],
@@ -31,18 +34,14 @@ const withTodo = (...properties) => wrap(['vtodo', properties, []]);
 
 const strict = (tree) => parse(JSON.stringify(tree), { strict: true });
 
-const read = (tree) => {
-  const problems = [];
-  const onProblem = ({ code, line }) => void problems.push([code, line]);
-  return { data: parse(JSON.stringify(tree), { onProblem }), problems };
-};
+const read = (tree) =>
+  collect((onProblem) => parse(JSON.stringify(tree), { onProblem }));
 
 // Raw properties of a VTODO, which nothing but the format checks
 const todo = (...properties) => ({
   product: PRODUCT,
   components: [{ name: 'VTODO', properties, components: [] }],
 });
-const raw = (name, value, params = {}) => ({ name, params, value });
 const toJSON = (property) => {
   const [, , components] = JSON.parse(serialize(todo(property)));
   // A zone may be before it
@@ -55,7 +54,7 @@ const toRaw = (property) => {
 };
 
 const both = (name, params, value, expected) => {
-  const source = raw(name, value, params);
+  const source = property(name, value, params);
   assert.deepStrictEqual(toJSON(source), expected);
   assert.deepStrictEqual(toRaw(expected), source);
 };
@@ -67,13 +66,9 @@ const throwsFor = (list, expected) => {
   }
 };
 
-const names = listFixtures()
-  .filter((name) => name.endsWith('.ics'))
-  .sort();
-
 // Calendars that the writer of ICS accepts
 const accepted = [];
-for (const name of names) {
+for (const name of listFixtures()) {
   const data = ics.parse(loadFixture(name));
   try {
     ics.serialize(data);
@@ -174,8 +169,8 @@ test('NFR-1 FR-JSON-27: RFC 7265, B.1', () => {
     events: [
       {
         uid: '4088E990AD89CB3DBB484909',
-        start: { kind: 'date', value: '2008-10-06', zone: '' },
-        stamp: { kind: 'utc', value: '2008-02-05T19:12:24', zone: 'UTC' },
+        start: day('2008-10-06'),
+        stamp: utc('2008-02-05T19:12:24'),
         summary: 'Planning meeting',
       },
     ],
@@ -200,7 +195,7 @@ test('NFR-1 FR-JSON-34 FR-JSON-37: RFC 7265, B.2', () => {
     ],
     [],
   ];
-  const zoned = (name, value) => [
+  const eastern = (name, value) => [
     name,
     { tzid: 'US/Eastern' },
     'date-time',
@@ -240,7 +235,7 @@ test('NFR-1 FR-JSON-34 FR-JSON-37: RFC 7265, B.2', () => {
         'vevent',
         [
           stamp,
-          zoned('dtstart', '2006-01-02T12:00:00'),
+          eastern('dtstart', '2006-01-02T12:00:00'),
           ['duration', {}, 'duration', 'PT1H'],
           ['rrule', {}, 'recur', { freq: 'DAILY', count: 5 }],
           // The example has a string, section 3.6.9 has an array
@@ -260,9 +255,9 @@ test('NFR-1 FR-JSON-34 FR-JSON-37: RFC 7265, B.2', () => {
         'vevent',
         [
           stamp,
-          zoned('dtstart', '2006-01-02T14:00:00'),
+          eastern('dtstart', '2006-01-02T14:00:00'),
           ['duration', {}, 'duration', 'PT1H'],
-          zoned('recurrence-id', '2006-01-04T12:00:00'),
+          eastern('recurrence-id', '2006-01-04T12:00:00'),
           ['summary', {}, 'text', 'Event #2'],
           uid,
         ],
@@ -275,9 +270,9 @@ test('NFR-1 FR-JSON-34 FR-JSON-37: RFC 7265, B.2', () => {
   const [first, second] = data.events;
   assert.strictEqual(first.description, description);
   assert.deepStrictEqual(first.rule, { freq: 'DAILY', count: 5 });
-  const start = { kind: 'zoned', value: '2006-01-02T15:00:00', zone };
+  const start = zoned('2006-01-02T15:00:00', zone);
   assert.deepStrictEqual(plain(first.include), [{ start, duration: 'PT2H' }]);
-  const id = { kind: 'zoned', value: '2006-01-04T12:00:00', zone };
+  const id = zoned('2006-01-04T12:00:00', zone);
   assert.deepStrictEqual(plain(second.recurrenceId), id);
   const [, , written] = JSON.parse(serialize(data));
   assert.deepStrictEqual(written[0], tree[2][0]);
@@ -386,9 +381,9 @@ test('FR-JSON-32 FR-JSON-33 FR-JSON-39 FR-JSON-40: types', () => {
   both('REFRESH-INTERVAL', { VALUE: ['DURATION'] }, 'P1W', [
     ...['refresh-interval', {}, 'duration', 'P1W'],
   ]);
-  const source = raw('SUMMARY', 'a', { VALUE: ['text'] });
+  const source = property('SUMMARY', 'a', { VALUE: ['text'] });
   assert.deepStrictEqual(toJSON(source), ['summary', {}, 'text', 'a']);
-  const several = todo(raw('X-A', 'a', { VALUE: ['TEXT', 'DATE'] }));
+  const several = todo(property('X-A', 'a', { VALUE: ['TEXT', 'DATE'] }));
   assert.throws(() => serialize(several), VALUE);
 });
 
@@ -436,7 +431,7 @@ test('FR-JSON-23: names are read without case', () => {
     [['VTodo', [['X-a', { cN: 'Case' }, 'X-Type', 'a']], []]],
   ]);
   const params = { VALUE: ['X-TYPE'], CN: ['Case'] };
-  assert.deepStrictEqual(plain(data), todo(raw('X-A', 'a', params)));
+  assert.deepStrictEqual(plain(data), todo(property('X-A', 'a', params)));
   const text = serialize(data);
   assert.ok(text.includes('["vtodo",[["x-a",{"cn":"Case"},"x-type","a"]],[]]'));
 });
@@ -527,12 +522,8 @@ test('FR-JSON-26 FR-JSON-31: wrong shapes at each position', () => {
 });
 
 test('FR-JSON-28 FR-JSON-43: what the ICS writer adds and refuses', () => {
-  const start = {
-    kind: 'zoned',
-    value: '2026-01-05T09:00:00',
-    zone: 'Europe/Kyiv',
-  };
-  const stamp = { kind: 'utc', value: '2026-01-01T00:00:00', zone: 'UTC' };
+  const start = zoned('2026-01-05T09:00:00');
+  const stamp = utc('2026-01-01T00:00:00');
   const event = { uid: '1', start, stamp };
   const [, head, components] = JSON.parse(serialize({ events: [event] }));
   assert.deepStrictEqual(head, [
@@ -550,9 +541,9 @@ test('FR-JSON-28 FR-JSON-43: what the ICS writer adds and refuses', () => {
       ...['date-time', '2026-01-05T09:00:00'],
     ],
   ]);
-  const extra = [raw('PRIORITY', '1'), raw('PRIORITY', '2')];
+  const extra = [property('PRIORITY', '1'), property('PRIORITY', '2')];
   const nowhere = { ...start, zone: 'Nowhere' };
-  const control = [raw('X-A', '', { 'X-B': ['\u0001'] })];
+  const control = [property('X-A', '', { 'X-B': ['\u0001'] })];
   const list = [
     [{}, 'MISSING_PROPERTY'],
     [{ events: [{ uid: '1', start }] }, 'MISSING_PROPERTY'],
@@ -585,13 +576,13 @@ test('FR-JSON-43 FR-JSON-37: invalid values', () => {
     assert.strictEqual(extra[0].name, property[0].toUpperCase());
     assert.throws(() => strict(withEvent(property)), VALUE);
   }
-  const zoned = { tzid: 'Europe/Kyiv' };
+  const params = { tzid: 'Europe/Kyiv' };
   const thrown = [
     ['dtend', {}, 'date-time', '2026-02-30T00:00:00Z'],
     ['dtend', {}, 'date-time', '2026-01-05T10:00:00+02:00'],
     ['dtend', {}, 'date-time', '2026-01-06'],
     ['dtend', {}, 'date-time', '20260106T000000Z'],
-    ['dtend', zoned, 'date-time', '2026-01-06T00:00:00Z'],
+    ['dtend', params, 'date-time', '2026-01-06T00:00:00Z'],
     ['exdate', {}, 'date-time', '20260106T000000Z,20260107T000000Z'],
     ['exdate', {}, 'date-time', '2026-01-06T00:00:00Z', '20260107T000000Z'],
     ['rdate', {}, 'period', ['20260106T000000Z', 'PT1H']],
@@ -628,7 +619,7 @@ test('FR-JSON-41: BASE64', () => {
   const ENCODING = ['BASE64'];
   const base64 = Buffer.from('Plan\\, café\r\nend').toString('base64');
   const params = { ENCODING, LANGUAGE: ['fr'] };
-  const comment = toJSON(raw('COMMENT', base64, params));
+  const comment = toJSON(property('COMMENT', base64, params));
   const text = 'Plan, café\nend';
   assert.deepStrictEqual(comment, [
     'comment',
@@ -641,7 +632,7 @@ test('FR-JSON-41: BASE64', () => {
     ...['attach', { encoding: 'BASE64' }, 'binary', base64],
   ]);
   const source = ['comment', { encoding: 'base64' }, 'text', 'YSBi'];
-  assert.deepStrictEqual(toRaw(source), raw('COMMENT', 'a b'));
+  assert.deepStrictEqual(toRaw(source), property('COMMENT', 'a b'));
   for (const value of ['/////w==', 'YQpi', 'wrong!']) {
     const kept = ['x-a', { encoding: 'BASE64' }, 'unknown', value];
     both('X-A', { ENCODING }, value, kept);
@@ -660,13 +651,13 @@ test('FR-JSON-42 FR-JSON-47: numbers', () => {
   for (const [number, value] of list) {
     assert.strictEqual(toRaw(['x-a', {}, 'float', number]).value, value);
   }
-  const float = (value) => toJSON(raw('X-A', value, { VALUE: ['FLOAT'] }));
+  const float = (value) => toJSON(property('X-A', value, { VALUE: ['FLOAT'] }));
   assert.deepStrictEqual(float('+1.0,-0.50').slice(3), [1, -0.5]);
-  const integer = toJSON(raw('PRIORITY', '+05'));
+  const integer = toJSON(property('PRIORITY', '+05'));
   assert.deepStrictEqual(integer, ['priority', {}, 'integer', 5]);
   const text = '["vcalendar",[["x-a",{},"float",1e999]],[]]';
-  const [property] = parse(text).extra;
-  assert.strictEqual(property.value, 'Infinity');
+  const [{ value }] = parse(text).extra;
+  assert.strictEqual(value, 'Infinity');
 });
 
 test('AC-51 FR-JSON-44: limits', () => {

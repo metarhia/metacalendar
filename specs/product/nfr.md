@@ -29,16 +29,18 @@ Zone data of `Intl` belongs to Node.js and may differ between versions. A
 | NFR-5 | Memory              | _Initial_: heap growth while reading 10 MiB is at most 10 times the input. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB | Benchmark with `--expose-gc` |
 
 Measured on 2026-12-25 with `node --expose-gc bench/ics.js`, Node.js 24.18,
-Intel Core i7-12700H, through the public API:
+Intel Core i7-12700H, through the public API, except for NFR-13:
 
-| Id    | Result                                               | Target met |
-| ----- | ---------------------------------------------------- | ---------- |
-| NFR-3 | 1 MiB is read in 94 ms and written in 108 ms         | Yes        |
-| NFR-4 | 1 000 weekly occurrences in 5 ms                     | Yes        |
-| NFR-5 | Reading 9.9 MiB grows the heap by 16 times the input | No         |
+| Id     | Result                                                  | Target met |
+| ------ | ------------------------------------------------------- | ---------- |
+| NFR-3  | 1 MiB is read in 94 ms and written in 108 ms            | Yes        |
+| NFR-4  | 1 000 weekly occurrences in 5 ms                        | Yes        |
+| NFR-5  | Reading 9.9 MiB grows the heap by 16 times the input    | No         |
+| NFR-13 | The package is 202 kB unpacked, by `npm pack --dry-run` | No         |
 
 NFR-5 needs a reader that does not build the whole tree first, or another
-target. This is open in [plan.md](../plan.md).
+target. NFR-13 needs another target too. Both are open in
+[plan.md](../plan.md).
 
 ## Hostile input
 

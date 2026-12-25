@@ -12,14 +12,16 @@ const { occurrences } = require('../lib/occurrence.js');
 const ics = require('../lib/format/ics.js');
 const {
   KYIV,
+  NEW_YORK,
   utc,
   zoned,
   floating,
   day,
   plain,
+  property,
+  failure,
 } = require('../tools/testing.js');
 
-const NEW_YORK = 'America/New_York';
 const MARCUS = 'mailto:marcus@metarhia.com';
 const ANN = 'mailto:ann@example.com';
 const BOB = 'mailto:bob@example.com';
@@ -34,7 +36,6 @@ const T1 = minute(1);
 const T2 = minute(2);
 const T3 = minute(3);
 
-const property = (name, value, params = {}) => ({ name, params, value });
 const zone = (name, offset) => ({
   name: 'VTIMEZONE',
   properties: [property('TZID', name)],
@@ -98,7 +99,6 @@ const without = (record, ...names) => {
 };
 const same = (actual, expected) =>
   assert.deepStrictEqual(plain(actual), plain(expected));
-const code = (expected) => ({ name: 'CalendarError', code: expected });
 
 const statusOf = (event, address) =>
   event.attendees.find((item) => item.address === address).status;
@@ -143,7 +143,7 @@ test('AC-39 FR-SCHED-2 FR-SCHED-3 FR-SCHED-4 FR-SCHED-10: request', () => {
 
 test('AC-40 FR-SCHED-11 FR-SCHED-12 FR-SCHED-16: refused requests', () => {
   const check = (events, uid, expected) =>
-    assert.throws(() => request(calendar(events), uid, T1), code(expected));
+    assert.throws(() => request(calendar(events), uid, T1), failure(expected));
   const event = createEvent();
   check([event], 'unknown', 'UNKNOWN_UID');
   check([without(event, 'organizer')], UID, 'MISSING_PROPERTY');
@@ -188,7 +188,7 @@ test('FR-SCHED-18: cancelled overrides that a request can not hold', () => {
   const range = { ...alone, params: RANGE };
   for (const events of [[alone], [createSeries(), range]]) {
     const run = () => request(calendar(events), UID, T1);
-    assert.throws(run, code('INVALID_VALUE'));
+    assert.throws(run, failure('INVALID_VALUE'));
   }
 });
 
@@ -240,7 +240,7 @@ test('AC-42 FR-SCHED-22 FR-SCHED-23 FR-SCHED-24: refused replies', () => {
   const source = calendar([createEvent()]);
   const check = (uid, address, status, expected) => {
     const run = () => reply(source, uid, address, status, {}, T1);
-    assert.throws(run, code(expected));
+    assert.throws(run, failure(expected));
   };
   check(UID, 'mailto:eve@example.com', 'ACCEPTED', 'NOT_PARTICIPANT');
   check('unknown', ANN, 'ACCEPTED', 'UNKNOWN_UID');
@@ -249,7 +249,7 @@ test('AC-42 FR-SCHED-22 FR-SCHED-23 FR-SCHED-24: refused replies', () => {
   const orphan = calendar([without(createEvent(), 'organizer')]);
   assert.throws(
     () => reply(orphan, UID, ANN, 'ACCEPTED', {}, T1),
-    code('MISSING_PROPERTY'),
+    failure('MISSING_PROPERTY'),
   );
 });
 
@@ -348,15 +348,15 @@ test('FR-SCHED-73: RECURRENCE-ID that is not an instance', () => {
   for (const recurrenceId of wrong) {
     const options = { recurrenceId };
     const answer = () => reply(source, UID, ANN, 'ACCEPTED', options, T1);
-    assert.throws(answer, code('INVALID_VALUE'));
+    assert.throws(answer, failure('INVALID_VALUE'));
     const remove = () => cancel(source, UID, options, T1);
-    assert.throws(remove, code('INVALID_VALUE'));
+    assert.throws(remove, failure('INVALID_VALUE'));
   }
   const alone = calendar([createOverride()]);
   const options = { recurrenceId: zoned('2026-01-19T09:00:00') };
   assert.throws(
     () => reply(alone, UID, ANN, 'ACCEPTED', options, T1),
-    code('INVALID_VALUE'),
+    failure('INVALID_VALUE'),
   );
 });
 
@@ -426,7 +426,7 @@ test('FR-SCHED-34 FR-SCHED-75: refused cancellations', () => {
   const event = createEvent();
   const check = (events, uid, options, expected) => {
     const run = () => cancel(calendar(events), uid, options, T1);
-    assert.throws(run, code(expected));
+    assert.throws(run, failure(expected));
   };
   check([event], 'unknown', {}, 'UNKNOWN_UID');
   check([without(event, 'organizer')], UID, {}, 'MISSING_PROPERTY');
@@ -523,7 +523,7 @@ test('AC-46 FR-SCHED-35: unsupported messages', () => {
   const components = [{ name: 'VTODO', properties: [], components: [] }];
   messages.push(calendar([], { method: 'REQUEST', components }));
   for (const item of messages) {
-    assert.throws(() => apply(source, item), code('UNSUPPORTED_METHOD'));
+    assert.throws(() => apply(source, item), failure('UNSUPPORTED_METHOD'));
   }
 });
 
@@ -548,7 +548,7 @@ test('FR-SCHED-6: a message without a required property', () => {
       const data = without({ ...event, attendees }, name);
       const item = { method, events: [data] };
       const run = () => apply(source, item);
-      assert.throws(run, code('MISSING_PROPERTY'), `${method} ${name}`);
+      assert.throws(run, failure('MISSING_PROPERTY'), `${method} ${name}`);
     }
   }
 });
@@ -599,9 +599,9 @@ test('FR-SCHED-8 FR-SCHED-60: messages with a wrong set', () => {
   const source = calendar([createEvent()]);
   const other = createEvent({ uid: 'other' });
   const two = message('REQUEST', [createEvent(), other]);
-  assert.throws(() => apply(source, two), code('INVALID_VALUE'));
+  assert.throws(() => apply(source, two), failure('INVALID_VALUE'));
   const answer = message('REPLY', [createEvent()]);
-  assert.throws(() => apply(source, answer), code('INVALID_VALUE'));
+  assert.throws(() => apply(source, answer), failure('INVALID_VALUE'));
 });
 
 test('FR-SCHED-9: forbidden properties are not copied', () => {
@@ -633,7 +633,7 @@ test('FR-SCHED-1 FR-SCHED-36 FR-SCHED-37 FR-SCHED-38: the rest stays', () => {
   same(result, { ...before, events: [other, changed] });
   const eve = [{ address: 'mailto:eve@example.com', status: 'ACCEPTED' }];
   const bad = message('REPLY', [createEvent({ attendees: eve })]);
-  assert.throws(() => apply(source, bad), code('NOT_PARTICIPANT'));
+  assert.throws(() => apply(source, bad), failure('NOT_PARTICIPANT'));
   same(source, before);
 });
 
@@ -825,7 +825,7 @@ test('FR-SCHED-49 FR-SCHED-58: unknown uid', () => {
   const source = calendar([createEvent({ uid: 'other' })]);
   for (const method of ['CANCEL', 'REPLY']) {
     const run = () => apply(source, message(method, [event]));
-    assert.throws(run, code('UNKNOWN_UID'));
+    assert.throws(run, failure('UNKNOWN_UID'));
   }
 });
 
@@ -901,12 +901,12 @@ test('FR-SCHED-59 FR-SCHED-66: replies that can not be applied', () => {
       createEvent({ attendees: [{ address, status: 'ACCEPTED' }], ...fields }),
     ]);
   const eve = answer('mailto:eve@example.com');
-  assert.throws(() => apply(source, eve), code('NOT_PARTICIPANT'));
+  assert.throws(() => apply(source, eve), failure('NOT_PARTICIPANT'));
   const recurrenceId = zoned('2026-01-13T09:00:00');
   const wrong = answer(ANN, { recurrenceId });
-  assert.throws(() => apply(source, wrong), code('INVALID_VALUE'));
+  assert.throws(() => apply(source, wrong), failure('INVALID_VALUE'));
   const removed = message('CANCEL', [createEvent({ recurrenceId })]);
-  assert.throws(() => apply(source, removed), code('INVALID_VALUE'));
+  assert.throws(() => apply(source, removed), failure('INVALID_VALUE'));
 });
 
 test('FR-SCHED-61 FR-SCHED-62: stale replies', () => {

@@ -4,14 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { parseRule } = require('../lib/recurrence.js');
-const { parseDateTime } = require('../lib/time.js');
+const { HOUR, DAY, parseDateTime } = require('../lib/time.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { occurrences } = require('../lib/occurrence.js');
-const { KYIV, utc, zoned, floating, day } = require('../tools/testing.js');
+const testing = require('../tools/testing.js');
 
-const NEW_YORK = 'America/New_York';
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+const { KYIV, NEW_YORK, utc, zoned, floating, day, property } = testing;
 
 const at = (text) => Date.parse(text);
 const iso = (instant) => new Date(instant).toISOString().slice(0, 16) + 'Z';
@@ -28,8 +26,6 @@ const query = (events, range, extra = {}) => [
 
 const startsOf = (events, range) =>
   query(events, range).map(({ startsAt }) => iso(startsAt));
-
-const property = (name, value, params) => ({ name, params, value });
 
 const createEvent = (rule, start, fields = {}) => {
   const event = { uid: 'series', start, ...fields };
