@@ -18,24 +18,33 @@ reasons are in [ADR-1](../specs/adr/001-layers.md), public types in the
   `calendar.js` turns instants into `Date`.
 - Messages of errors contain no values from the calendar.
 
-| File             | Exports                                                                     |
-| ---------------- | --------------------------------------------------------------------------- |
-| `error.js`       | `CalendarError(code, message, line)`, `createReport(options)`               |
-| `line.js`        | `readLines`, `parseLine`, `formatLine`, `isName`, `toName`, `checkRaw`      |
-| `value.js`       | `parseText`, `splitText`, `formatText`, `typeOf`, `PROPERTY_TYPES`, `isURI` |
-| `component.js`   | `parseTree`, `formatTree`, `copyProperty`, `copyComponent`                  |
-| `time.js`        | Date-time records, wall time, durations                                     |
-| `recurrence.js`  | `parseRule`, `formatRule`, `checkRule`, `expand`, `Steps`                   |
-| `zone.js`        | `Zones`, `isSystemZone`, `buildZone`                                        |
-| `schema.js`      | `checkEvent`, `checkCalendar`, and helpers for the files below              |
-| `format/tree.js` | `readCalendar`, `writeCalendar`: between trees and `CalendarData`           |
-| `format/ics.js`  | `parse(text, options): CalendarData`, `serialize(data): string`             |
-| `format/json.js` | The same two, and `parseEvent(text, options): EventData`                    |
-| `format/jcal.js` | `parse(text, options): CalendarData`, `serialize(data): string`             |
-| `occurrence.js`  | `occurrences(data, query, options)`                                         |
-| `free-busy.js`   | `freeBusy(data, query)`, `toFreeBusy(data, uid, query, now)`                |
-| `scheduling.js`  | `request`, `reply`, `cancel`, `apply`, `sameAddress`                        |
-| `calendar.js`    | `Calendar`, `CalendarEvent`, `parser`, `serializer`                         |
+| File              | Exports                                                                         |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `error.js`        | `CalendarError`, `invalid`, `missing`, `readLimits`, `createReport`             |
+| `line.js`         | `readLines`, `parseLine`, `formatLine`, checks of names and raw values          |
+| `value.js`        | Escaping, `splitText`, types of properties, `isURI`, `sameAddress`              |
+| `component.js`    | `parseTree`, `formatTree`, `createProperty`, copies, `readZoneName`             |
+| `time.js`         | Date-time records, wall time, durations, calendar arithmetic                    |
+| `recurrence.js`   | `parseRule`, `formatRule`, `checkRule`, `expand`, `Steps`, tables of rule parts |
+| `zone.js`         | `Zones`, `isSystemZone`, `indexZones`, `hasSameOffsets`                         |
+| `zone-builder.js` | `buildZone`: a `VTIMEZONE` from `Intl`                                          |
+| `zone-use.js`     | `ZoneUses`, `wallsOf`: which zones a calendar uses, and when                    |
+| `schema.js`       | `checkEvent`, `checkCalendar`, and helpers for the files below                  |
+| `format/tree.js`  | `readCalendar`, `writeCalendar`: between trees and `CalendarData`               |
+| `format/ics.js`   | `parse(text, options): CalendarData`, `serialize(data): string`                 |
+| `format/json.js`  | The same two, `parseEvent(text, options): EventData`, `readJSON`                |
+| `format/jcal.js`  | `parse(text, options): CalendarData`, `serialize(data): string`                 |
+| `instance.js`     | Time, length and shift of one instance                                          |
+| `occurrence.js`   | `occurrences(data, query, options)`                                             |
+| `free-busy.js`    | `freeBusy(data, query)`, `toFreeBusy(data, uid, query, now)`                    |
+| `scheduling.js`   | `request`, `reply`, `cancel`, `apply`                                           |
+| `calendar.js`     | `Calendar`, `CalendarEvent`, `parser`, `serializer`                             |
+
+`checkCalendar` and `checkEvent` run once for data from outside: in the parsers,
+in the constructors, and before a calendar is used, because its fields can be
+changed. `serialize`, `writeCalendar`, `occurrences`, `freeBusy` and
+`scheduling.js` expect checked data. `adopt` in `calendar.js` gives such data a
+class without a second check and is not exported.
 
 ## Reading ICS
 
@@ -113,7 +122,6 @@ expand(options: {
   start: number; // wall
   rule: Rule;
   toInstant: (wall: number) => number;
-  until?: number; // instant, inclusive; from the rule
   before?: number; // instant, exclusive end of the search
   after?: number; // instant; may be used to skip periods without COUNT
   steps: Steps;
@@ -143,7 +151,6 @@ class Zones {
   toInstant(time: DateTime): number;
   wallToInstant(wall: number, zone: string): number;
   instantToWall(instant: number, zone: string): number;
-  add(time: DateTime, duration: string): number; // instant
 }
 
 isSystemZone(name: string): boolean; // an IANA name that Intl knows
@@ -160,7 +167,10 @@ in `date` and `floating` date-times. Without the option it is `ZONE_REQUIRED`.
 occurrences(
   data: CalendarData,
   query: { from: number; to: number; zone?; zones?; steps? },
-  options?: { isHidden(event: EventData): boolean }, // used by free/busy
+  options?: {
+    isHidden?(event: EventData): boolean; // used by free/busy
+    keepCancelled?: boolean; // used by CalendarEvent
+  },
 ): Generator<{
   event: EventData;
   recurrenceId?: DateTime;
@@ -184,5 +194,4 @@ request(data, uid, now);
 reply(data, uid, address, status, options, now);
 cancel(data, uid, options, now);
 apply(data, message); // the same data object when the message is stale
-sameAddress(left: string, right: string): boolean;
 ```

@@ -2,9 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
 const metacalendar = require('..');
+const {
+  utc,
+  day,
+  zoned,
+  listFixtures,
+  loadFixture,
+} = require('../tools/testing.js');
 
 const { Calendar, CalendarEvent, CalendarError } = metacalendar;
 const { parser, serializer } = metacalendar;
@@ -26,9 +31,6 @@ const wrapEvent = (...items) =>
 const readEvent = (...items) =>
   Calendar.fromICS(wrapEvent(START, ...items), { strict: true }).events[0];
 
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const zoned = (value, zone = NEW_YORK) => ({ kind: 'zoned', value, zone });
-const day = (value) => ({ kind: 'date', value, zone: '' });
 const stamp = utc('2026-01-01T00:00:00');
 
 const throwsCode = (fn, code) =>
@@ -54,10 +56,7 @@ const window = (from, to, options = {}) => ({
 const startsOf = (source, query) =>
   [...source.occurrences(query)].map(({ startsAt }) => iso(startsAt));
 
-const FIXTURES = path.join(__dirname, 'fixtures');
-const fixtures = fs
-  .readdirSync(FIXTURES)
-  .map((name) => [name, fs.readFileSync(path.join(FIXTURES, name), 'utf8')]);
+const fixtures = listFixtures().map((name) => [name, loadFixture(name)]);
 
 const isWritable = (calendar) => {
   try {
@@ -184,10 +183,7 @@ test('AC-11: unknown parameters', () => {
 });
 
 test('AC-12: round trip of the prototype sample and a to-do', () => {
-  const sample = fs.readFileSync(
-    path.join(FIXTURES, 'prototype-sample.ics'),
-    'utf8',
-  );
+  const sample = loadFixture('prototype-sample.ics');
   const todo = wrap(
     'BEGIN:VTODO',
     ...BASE,
@@ -306,7 +302,7 @@ test('AC-58: EXDATE with an unknown parameter', () => {
 });
 
 test('AC-16: event from data', () => {
-  const start = zoned('2026-01-05T09:00:00');
+  const start = zoned('2026-01-05T09:00:00', NEW_YORK);
   const data = { uid: '1', start, summary: 'Call' };
   const event = new CalendarEvent(data);
   assert.deepStrictEqual({ ...event }, data);
@@ -423,16 +419,16 @@ test('AC-22: wrong JSON', () => {
   }
 });
 
-const JANUARY = zoned('2026-01-05T09:00:00');
-const JULY = zoned('2026-07-06T09:00:00');
+const JANUARY = zoned('2026-01-05T09:00:00', NEW_YORK);
+const JULY = zoned('2026-07-06T09:00:00', NEW_YORK);
 
 test('AC-25 AC-26: instants by Intl', () => {
   const calendar = new Calendar();
   const cases = [
     [JANUARY, '2026-01-05T14:00:00Z'],
     [JULY, '2026-07-06T13:00:00Z'],
-    [zoned('2026-03-08T02:30:00'), '2026-03-08T07:30:00Z'],
-    [zoned('2026-11-01T01:30:00'), '2026-11-01T05:30:00Z'],
+    [zoned('2026-03-08T02:30:00', NEW_YORK), '2026-03-08T07:30:00Z'],
+    [zoned('2026-11-01T01:30:00', NEW_YORK), '2026-11-01T05:30:00Z'],
   ];
   for (const [time, expected] of cases) {
     assert.strictEqual(iso(calendar.toInstant(time)), expected);
@@ -490,7 +486,7 @@ test('AC-30: writer adds VTIMEZONE', () => {
 });
 
 test('AC-31: weekly rule keeps the local time', () => {
-  const start = zoned('2026-03-02T09:00:00');
+  const start = zoned('2026-03-02T09:00:00', NEW_YORK);
   const event = new CalendarEvent({
     uid: '1',
     start,

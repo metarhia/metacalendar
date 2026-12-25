@@ -6,6 +6,7 @@ const os = require('node:os');
 const v8 = require('node:v8');
 const { parseTree, formatTree } = require('../lib/component.js');
 const { formatText } = require('../lib/value.js');
+const { Calendar } = require('..');
 
 const MIB = 1024 * 1024;
 const WARM_UP = 10;
@@ -64,13 +65,13 @@ const measure = (name, action) => {
 };
 
 // The heap is the largest just before a garbage collection or at the end
-const measureMemory = (text) => {
+const measureMemory = (name, text, read) => {
   const size = Buffer.byteLength(text);
   global.gc();
   const before = process.memoryUsage().heapUsed;
   const profiler = new v8.GCProfiler();
   profiler.start();
-  const tree = parseTree(text, {}, ignore);
+  const result = read(text);
   let peak = process.memoryUsage().heapUsed;
   const { statistics } = profiler.stop();
   for (const { beforeGC } of statistics) {
@@ -78,11 +79,11 @@ const measureMemory = (text) => {
   }
   global.gc();
   const kept = process.memoryUsage().heapUsed - before;
-  const { length } = tree.components;
+  if (!result) throw new Error('Nothing is read');
   const grown = ((peak - before) / size).toFixed(1);
   const retained = (kept / size).toFixed(1);
   console.log(
-    `parseTree, ${(size / MIB).toFixed(1)} MiB, ${length} events: ` +
+    `${name}, ${(size / MIB).toFixed(1)} MiB: ` +
       `heap grows by ${grown} of input, ${retained} is kept`,
   );
 };
@@ -92,8 +93,29 @@ const calendar = createCalendar(MIB);
 const text = formatTree(calendar);
 measure('parseTree 1 MiB', () => parseTree(text, {}, ignore));
 measure('formatTree 1 MiB', () => formatTree(calendar));
+const model = Calendar.fromICS(text);
+measure('Calendar.fromICS 1 MiB', () => Calendar.fromICS(text));
+measure('calendar.toICS 1 MiB', () => model.toICS());
+
+const start = {
+  kind: 'zoned',
+  value: '2006-01-02T09:00:00',
+  zone: 'Europe/Kyiv',
+};
+const weekly = new Calendar({
+  events: [{ uid: '1', start, rule: { freq: 'WEEKLY' } }],
+});
+const from = new Date('2006-01-01');
+const week = { from, to: new Date(from.getTime() + 1000 * 7 * 86400000) };
+measure('1000 weekly occurrences', () => {
+  if ([...weekly.occurrences(week)].length !== 1000) {
+    throw new Error('Wrong count');
+  }
+});
 if (global.gc) {
-  measureMemory(formatTree(createCalendar(10 * MIB)));
+  const large = formatTree(createCalendar(9.9 * MIB));
+  measureMemory('parseTree', large, (data) => parseTree(data, {}, ignore));
+  measureMemory('Calendar.fromICS', large, (data) => Calendar.fromICS(data));
 } else {
   console.log('Memory is measured only with --expose-gc');
 }

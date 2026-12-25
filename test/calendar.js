@@ -3,10 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const metacalendar = require('..');
+const { utc } = require('../tools/testing.js');
 
 const { Calendar, CalendarEvent, parser, serializer } = metacalendar;
 
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
 const stamp = utc('2026-01-01T00:00:00');
 const createData = () => ({
   uid: '1',

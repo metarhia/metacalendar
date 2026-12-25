@@ -6,6 +6,7 @@ const value = require('../lib/value.js');
 
 const { parseText, splitText, formatText } = value;
 const { typeOf, PROPERTY_TYPES, isURI } = value;
+const { LIST_PROPERTIES, INTEGER, FLOAT, isBase64, sameAddress } = value;
 
 const property = (name, types) => {
   const params = Object.create(null);
@@ -137,4 +138,38 @@ test('FR-EVENT-14: URI starts with a scheme', () => {
   for (const text of valid) assert.ok(isURI(text));
   const wrong = ['', 'marcus@metarhia.com', ':a', '1a:b', 'a b:c', '//x.org'];
   for (const text of wrong) assert.ok(!isURI(text));
+});
+
+test('value: split at another delimiter', () => {
+  assert.deepStrictEqual(splitText('2.0;a,b;c', ';'), ['2.0', 'a,b', 'c']);
+  assert.deepStrictEqual(splitText('a\\;b;\\\\;', ';'), ['a\\;b', '\\\\', '']);
+});
+
+test('value: properties with lists are known', () => {
+  for (const name of LIST_PROPERTIES) assert.ok(PROPERTY_TYPES[name]);
+});
+
+test('value: forms of numbers', () => {
+  for (const text of ['0', '-1', '+20']) {
+    assert.ok(INTEGER.test(text));
+    assert.ok(FLOAT.test(text));
+  }
+  for (const text of ['', '1.5', '1e3', ' 1']) assert.ok(!INTEGER.test(text));
+  for (const text of ['', '1.', '.5', '1e3']) assert.ok(!FLOAT.test(text));
+  assert.ok(FLOAT.test('-1.50'));
+});
+
+test('value: BASE64', () => {
+  for (const text of ['', 'TQ==', 'TWE=', 'T+/z']) assert.ok(isBase64(text));
+  for (const text of ['TQ', 'T===', 'TQ=a', 'T-_z']) {
+    assert.ok(!isBase64(text));
+  }
+});
+
+test('value: only addresses of mail have no case', () => {
+  assert.ok(sameAddress('mailto:a@x.org', 'MAILTO:A@X.org'));
+  assert.ok(!sameAddress('mailto:a@x.org', 'mailto:b@x.org'));
+  assert.ok(sameAddress('urn:a', 'urn:a'));
+  assert.ok(!sameAddress('urn:a', 'urn:A'));
+  assert.ok(!sameAddress('mailto:a', 'urn:a'));
 });

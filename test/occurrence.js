@@ -7,16 +7,11 @@ const { parseRule } = require('../lib/recurrence.js');
 const { parseDateTime } = require('../lib/time.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { occurrences } = require('../lib/occurrence.js');
+const { KYIV, utc, zoned, floating, day } = require('../tools/testing.js');
 
-const KYIV = 'Europe/Kyiv';
 const NEW_YORK = 'America/New_York';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const zoned = (value, zone = KYIV) => ({ kind: 'zoned', value, zone });
-const floating = (value) => ({ kind: 'floating', value, zone: '' });
-const date = (value) => ({ kind: 'date', value, zone: '' });
 
 const at = (text) => Date.parse(text);
 const iso = (instant) => new Date(instant).toISOString().slice(0, 16) + 'Z';
@@ -168,12 +163,12 @@ test('AC-33 FR-RECUR-74: borders of the window', () => {
 });
 
 test('AC-34 FR-RECUR-52: an all-day event needs a zone', () => {
-  const event = { uid: 'day', start: date('2026-01-05') };
+  const event = { uid: 'day', start: day('2026-01-05') };
   const january = window('2026-01-01', '2026-02-01', { zone: NEW_YORK });
   const [item] = query([event], january);
   assert.strictEqual(iso(item.startsAt), '2026-01-05T05:00Z');
   assert.strictEqual(iso(item.endsAt), '2026-01-06T05:00Z');
-  assert.deepStrictEqual({ ...item.end }, date('2026-01-06'));
+  assert.deepStrictEqual({ ...item.end }, day('2026-01-06'));
   assert.throws(() => query([event], window('2026-01-01', '2026-02-01')), {
     code: 'ZONE_REQUIRED',
   });
@@ -181,9 +176,9 @@ test('AC-34 FR-RECUR-52: an all-day event needs a zone', () => {
 
 test('FR-RECUR-51: days of an all-day series, the clock changes', () => {
   const zone = { zone: KYIV };
-  const fields = [{ end: date('2026-03-30') }, { duration: 'P2D' }];
+  const fields = [{ end: day('2026-03-30') }, { duration: 'P2D' }];
   for (const field of fields) {
-    const start = date('2026-03-28');
+    const start = day('2026-03-28');
     const event = createEvent('FREQ=DAILY;COUNT=2', start, field);
     const found = query([event], window('2026-03-01', '2026-04-01', zone));
     const ends = found.map((item) => [item.end.value, iso(item.endsAt)]);
@@ -405,10 +400,10 @@ test('FR-RECUR-69 FR-RECUR-83: a range moves into a gap in order', () => {
 
 test('FR-RECUR-69: a range from a date to a time, and back', () => {
   const zone = { zone: KYIV };
-  const days = createEvent('FREQ=DAILY;COUNT=3', date('2026-03-28'));
+  const days = createEvent('FREQ=DAILY;COUNT=3', day('2026-03-28'));
   const toTime = {
     uid: 'series',
-    recurrenceId: date('2026-03-29'),
+    recurrenceId: day('2026-03-29'),
     start: zoned('2026-03-29T09:00:00'),
     duration: 'PT1H',
     ...RANGE,
@@ -424,7 +419,7 @@ test('FR-RECUR-69: a range from a date to a time, and back', () => {
   const toDate = {
     uid: 'series',
     recurrenceId: zoned('2026-03-23T09:00:00'),
-    start: date('2026-03-24'),
+    start: day('2026-03-24'),
     ...RANGE,
   };
   const dated = query([series(), toDate], limits);
@@ -893,4 +888,21 @@ test('FR-RECUR-53 FR-RECUR-90: a range in the zone of an RDATE', () => {
   const { start, recurrenceId } = found[2];
   assert.deepStrictEqual({ ...start }, zoned('2026-01-07T09:00:00', NEW_YORK));
   assert.deepStrictEqual({ ...recurrenceId }, zoned('2026-01-07T16:00:00'));
+});
+
+test('FR-RECUR-62: a cancelled series is kept only with the option', () => {
+  const start = zoned('2026-01-05T09:00:00');
+  const rule = 'FREQ=WEEKLY;COUNT=3';
+  const event = createEvent(rule, start, { status: 'CANCELLED' });
+  const january = window('2026-01-01', '2026-02-01');
+  const read = (options) => [
+    ...occurrences({ events: [event] }, january, options),
+  ];
+  assert.strictEqual(read().length, 0);
+  assert.strictEqual(read({ isHidden: () => false }).length, 0);
+  const kept = read({ keepCancelled: true });
+  assert.strictEqual(kept.length, 3);
+  assert.strictEqual(kept[0].event, event);
+  const isHidden = () => true;
+  assert.strictEqual(read({ keepCancelled: true, isHidden }).length, 0);
 });

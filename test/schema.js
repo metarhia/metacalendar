@@ -2,18 +2,22 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { checkEvent, checkCalendar, parseDates } = require('../lib/schema.js');
+const schema = require('../lib/schema.js');
 const { createDateTime } = require('../lib/time.js');
+const {
+  KYIV,
+  utc,
+  zoned,
+  floating,
+  day,
+  plain,
+} = require('../tools/testing.js');
+
+const { checkEvent, checkCalendar, parseDates } = schema;
+const { isRecord, readExtraDates, isRange, revisionOf, isNewer } = schema;
 
 const INVALID = { name: 'CalendarError', code: 'INVALID_VALUE', line: 0 };
 const MISSING = { name: 'CalendarError', code: 'MISSING_PROPERTY', line: 0 };
-
-const KYIV = 'Europe/Kyiv';
-
-const day = (value) => ({ kind: 'date', value, zone: '' });
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const local = (value) => ({ kind: 'floating', value, zone: '' });
-const zoned = (value, zone = KYIV) => ({ kind: 'zoned', value, zone });
 
 const START = utc('2026-01-05T09:00:00');
 const END = utc('2026-01-05T10:00:00');
@@ -21,7 +25,6 @@ const END = utc('2026-01-05T10:00:00');
 const event = (fields) => ({ uid: '1', start: START, ...fields });
 const alarm = (fields) => ({ action: 'AUDIO', trigger: 'PT0S', ...fields });
 const property = (name, value = 'x', params = {}) => ({ name, params, value });
-const plain = (data) => JSON.parse(JSON.stringify(data));
 
 const refuse = (list, expected) => {
   for (const fields of list) {
@@ -194,14 +197,14 @@ test('AC-17 FR-EVENT-16..18: date-time records', () => {
 
 test('AC-17 FR-EVENT-20..24: end of an event', () => {
   const date = day('2026-01-05');
-  const floating = local('2026-01-05T09:00:00');
+  const clock = floating('2026-01-05T09:00:00');
   refuse(
     [
       { end: END, duration: 'PT1H' },
       { end: day('2026-01-06') },
       { start: date, end: END },
-      { end: local('2026-01-05T10:00:00') },
-      { start: floating, end: END },
+      { end: floating('2026-01-05T10:00:00') },
+      { start: clock, end: END },
       { end: START },
       { start: date, end: date },
       { start: END, end: START },
@@ -460,4 +463,59 @@ test('parseDates: lists, zones and periods', () => {
   const params = { VALUE: ['period'] };
   const [period] = parseDates(property('RDATE', value, params));
   assert.deepStrictEqual(period, { start: START, end: END });
+});
+
+test('schema: records', () => {
+  for (const value of [{}, Object.create(null)]) assert.ok(isRecord(value));
+  for (const value of [null, undefined, [], 'a', 1]) {
+    assert.ok(!isRecord(value));
+  }
+});
+
+test('schema: fields and parts of a rule have one order', () => {
+  const rule = { byMonth: [1], byDay: ['MO'], byHour: [9], freq: 'YEARLY' };
+  const { rule: checked, ...fields } = checkEvent({
+    summary: 'a',
+    rule,
+    start: START,
+    uid: '1',
+  });
+  assert.deepStrictEqual(Object.keys(fields), ['uid', 'start', 'summary']);
+  const parts = ['freq', 'byHour', 'byDay', 'byMonth'];
+  assert.deepStrictEqual(Object.keys(checked), parts);
+});
+
+test('schema: dates in extra', () => {
+  const params = { 'X-A': ['1'], VALUE: ['DATE'] };
+  const extra = [
+    property('EXDATE', '20260105,20260106', params),
+    property('RDATE', '20260107', params),
+    property('EXDATE', '20260108', params),
+  ];
+  const dates = readExtraDates({ extra }, 'EXDATE');
+  const values = dates.map(({ value }) => value);
+  assert.deepStrictEqual(values, ['2026-01-05', '2026-01-06', '2026-01-08']);
+  assert.deepStrictEqual(readExtraDates({}, 'EXDATE'), []);
+});
+
+test('schema: override of a range', () => {
+  const params = { 'RECURRENCE-ID': { RANGE: ['THISANDFUTURE'] } };
+  assert.ok(isRange({ params }));
+  assert.ok(!isRange({ params: { 'RECURRENCE-ID': {} } }));
+  assert.ok(!isRange({}));
+});
+
+test('schema: the newer revision', () => {
+  const revisions = [
+    {},
+    { stamp: START },
+    { stamp: END },
+    { sequence: 1 },
+    { sequence: 1, stamp: START },
+  ].map(revisionOf);
+  revisions.forEach((left, i) => {
+    revisions.forEach((right, j) => {
+      assert.strictEqual(isNewer(left, right), i > j);
+    });
+  });
 });

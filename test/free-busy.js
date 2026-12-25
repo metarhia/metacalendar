@@ -7,12 +7,9 @@ const { parseRule } = require('../lib/recurrence.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { freeBusy, toFreeBusy } = require('../lib/free-busy.js');
 const ics = require('../lib/format/ics.js');
+const { KYIV, utc, day } = require('../tools/testing.js');
 
-const KYIV = 'Europe/Kyiv';
 const MARCUS = 'mailto:marcus@example.com';
-
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const date = (value) => ({ kind: 'date', value, zone: '' });
 
 const at = (text) => Date.parse(text);
 const DAY_QUERY = { from: at('2026-01-05'), to: at('2026-01-06') };
@@ -158,7 +155,7 @@ test('FR-BUSY-10 FR-BUSY-19: periods without length', () => {
 });
 
 test('FR-BUSY-11 FR-BUSY-12: all-day events', () => {
-  const events = [{ uid: 'day', start: date('2026-01-05') }];
+  const events = [{ uid: 'day', start: day('2026-01-05') }];
   const query = { from: at('2026-01-01'), to: at('2026-02-01') };
   const expected = ['BUSY 04T22:00 05T22:00'];
   assert.deepStrictEqual(read({ events }, { ...query, zone: KYIV }), expected);

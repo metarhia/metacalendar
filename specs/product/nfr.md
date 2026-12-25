@@ -1,6 +1,6 @@
 # Non-functional requirements
 
-Everything here is a target. Nothing is measured yet.
+Everything here is a target.
 
 Numbers marked _initial_ are estimates. The first implementing milestone in
 [plan.md](../plan.md) adds a benchmark, which confirms or changes them on this
@@ -27,6 +27,18 @@ Zone data of `Intl` belongs to Node.js and may differ between versions. A
 | NFR-3 | Reading and writing | _Initial_: 1 MiB of ICS is read in 200 ms and written in 200 ms, median of 20 runs after warm-up                                                                        | Benchmark                    |
 | NFR-4 | Recurrence          | _Initial_: 1 000 occurrences of a weekly rule in one zone in 50 ms, median of 20 runs after warm-up. A query that reaches the default step limit ends in 5 s            | Benchmark                    |
 | NFR-5 | Memory              | _Initial_: heap growth while reading 10 MiB is at most 10 times the input. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB | Benchmark with `--expose-gc` |
+
+Measured on 2026-12-25 with `node --expose-gc bench/ics.js`, Node.js 24.18,
+Intel Core i7-12700H, through the public API:
+
+| Id    | Result                                               | Target met |
+| ----- | ---------------------------------------------------- | ---------- |
+| NFR-3 | 1 MiB is read in 94 ms and written in 108 ms         | Yes        |
+| NFR-4 | 1 000 weekly occurrences in 5 ms                     | Yes        |
+| NFR-5 | Reading 9.9 MiB grows the heap by 16 times the input | No         |
+
+NFR-5 needs a reader that does not build the whole tree first, or another
+target. This is open in [plan.md](../plan.md).
 
 ## Hostile input
 

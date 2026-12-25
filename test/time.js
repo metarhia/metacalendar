@@ -71,3 +71,25 @@ test('time: duration', () => {
     assert.throws(() => time.parseDuration(text), INVALID);
   }
 });
+
+test('time: calendar helpers', () => {
+  const { WEEKDAYS, END_OF_TIME, DAY, HOUR, wallOf } = time;
+  const wall = wallOf(2026, 1, 5, 9);
+  assert.strictEqual(WEEKDAYS[new Date(wall).getUTCDay()], 'MO');
+  assert.strictEqual(time.yearOf(wall), 2026);
+  assert.strictEqual(time.yearOf(END_OF_TIME - 1), 9999);
+  assert.strictEqual(time.yearOf(END_OF_TIME), 10000);
+  assert.strictEqual(time.startOfDay(wall), wallOf(2026, 1, 5));
+  assert.strictEqual(time.startOfDay(-HOUR), -DAY);
+});
+
+test('time: lengths of months', () => {
+  for (const year of [4, 2000, 2024]) assert.ok(time.isLeapYear(year));
+  for (const year of [1900, 2026, 2100]) assert.ok(!time.isLeapYear(year));
+  for (const year of [1900, 2000, 2024, 2026]) {
+    for (let month = 1; month <= 12; month++) {
+      const last = new Date(time.wallOf(year, month + 1, 0)).getUTCDate();
+      assert.strictEqual(time.daysInMonth(year, month), last);
+    }
+  }
+});

@@ -152,9 +152,10 @@ Specification: [free-busy.md](features/free-busy.md),
 
 ## Open questions
 
-| Id  | Question                                                           | Blocks | Proposed answer                   |
-| --- | ------------------------------------------------------------------ | ------ | --------------------------------- |
-| Q4  | Is the own JSON a contract for storage, or only between our parts? | M2     | A contract, so it has a `version` |
+| Id  | Question                                                                                                  | Blocks | Proposed answer                                                         |
+| --- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| Q4  | Is the own JSON a contract for storage, or only between our parts?                                        | M2     | A contract, so it has a `version`                                       |
+| Q7  | Reading 10 MiB takes 16 times its size in memory, the target is 10. A streaming reader or another target? | M6     | Raise the target: such calendars are rare, and `limits.length` protects |
 
 ## Answered questions
 

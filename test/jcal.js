@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize } = require('../lib/format/jcal.js');
 const ics = require('../lib/format/ics.js');
+const { plain, listFixtures, loadFixture } = require('../tools/testing.js');
 
-const FIXTURES = path.join(__dirname, 'fixtures');
 const PRODUCT = '-//Example//Test//EN';
 
 const FORMAT = { name: 'CalendarError', code: 'INVALID_FORMAT', line: 0 };
@@ -29,7 +29,6 @@ const withEvent = (...properties) =>
   wrap(['vevent', [...EVENT_HEAD, ...properties], []]);
 const withTodo = (...properties) => wrap(['vtodo', properties, []]);
 
-const plain = (data) => JSON.parse(JSON.stringify(data));
 const strict = (tree) => parse(JSON.stringify(tree), { strict: true });
 
 const read = (tree) => {
@@ -68,16 +67,14 @@ const throwsFor = (list, expected) => {
   }
 };
 
-const names = fs
-  .readdirSync(FIXTURES)
+const names = listFixtures()
   .filter((name) => name.endsWith('.ics'))
   .sort();
-const load = (name) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 
 // Calendars that the writer of ICS accepts
 const accepted = [];
 for (const name of names) {
-  const data = ics.parse(load(name));
+  const data = ics.parse(loadFixture(name));
   try {
     ics.serialize(data);
     accepted.push([name, data]);

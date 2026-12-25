@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize, parseEvent } = require('../lib/format/json.js');
 const ics = require('../lib/format/ics.js');
+const { listFixtures, loadFixture } = require('../tools/testing.js');
 
-const FIXTURES = path.join(__dirname, 'fixtures');
 const FORMAT = { name: 'CalendarError', code: 'INVALID_FORMAT', line: 0 };
 const LIMIT = { name: 'CalendarError', code: 'LIMIT_EXCEEDED', line: 0 };
 
@@ -178,9 +178,9 @@ test('FR-JSON-49: periods', () => {
 });
 
 test('AC-21 NFR-2: fixtures go through own JSON', () => {
-  for (const name of fs.readdirSync(FIXTURES)) {
+  for (const name of listFixtures()) {
     if (!name.endsWith('.ics')) continue;
-    const data = ics.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8'));
+    const data = ics.parse(loadFixture(name));
     const copy = parse(serialize(data));
     assert.deepStrictEqual(copy, data, name);
     if (name.startsWith('deviation-')) continue;

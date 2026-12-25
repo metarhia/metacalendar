@@ -2,10 +2,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createReport } = require('../lib/error.js');
+const error = require('../lib/error.js');
 const line = require('../lib/line.js');
 
+const { createReport, invalid, missing, readLimits } = error;
 const { readLines, parseLine, formatLine, isName, toName, checkRaw } = line;
+const { isDelimiter, isUnsafe } = line;
 
 const INVALID_LINE = { name: 'CalendarError', code: 'INVALID_LINE' };
 const INVALID_VALUE = { name: 'CalendarError', code: 'INVALID_VALUE' };
@@ -437,5 +439,41 @@ test('NFR-9: errors have no values from the calendar', () => {
       () => parseLine(text, 1),
       (error) => !error.message.includes('MARKER'),
     );
+  }
+});
+
+test('error: invalid value and missing property', () => {
+  const wrong = invalid('Wrong', 3);
+  assert.ok(wrong instanceof error.CalendarError);
+  assert.strictEqual(wrong.code, 'INVALID_VALUE');
+  assert.strictEqual(wrong.message, 'Wrong');
+  assert.strictEqual(wrong.line, 3);
+  const absent = missing('UID');
+  assert.strictEqual(absent.code, 'MISSING_PROPERTY');
+  assert.strictEqual(absent.message, 'UID is required');
+  assert.strictEqual(absent.line, 0);
+});
+
+test('error: limits have defaults', () => {
+  const defaults = { length: 10485760, depth: 8, components: 100000 };
+  assert.deepStrictEqual(readLimits(), defaults);
+  assert.deepStrictEqual(readLimits({ strict: true }), defaults);
+  const limits = { depth: 2, components: 0 };
+  assert.deepStrictEqual(readLimits({ limits }), { ...defaults, ...limits });
+});
+
+test('line: names of delimiters', () => {
+  for (const name of ['BEGIN', 'END']) assert.ok(isDelimiter(name));
+  for (const name of ['', 'begin', 'ENDS']) assert.ok(!isDelimiter(name));
+});
+
+test('line: unsafe texts are the ones that checkRaw refuses', () => {
+  for (const text of ['', 'a\tb', '\u{1F600}', '\u0416']) {
+    assert.ok(!isUnsafe(text));
+    checkRaw(text);
+  }
+  for (const text of ['a\nb', '\r', '\0', '\x7F', '\uD83D']) {
+    assert.ok(isUnsafe(text));
+    assert.throws(() => checkRaw(text), INVALID_VALUE);
   }
 });

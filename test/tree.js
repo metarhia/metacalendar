@@ -6,6 +6,7 @@ const { CalendarError, createReport } = require('../lib/error.js');
 const { parseTree, formatTree } = require('../lib/component.js');
 const { checkCalendar } = require('../lib/schema.js');
 const { readCalendar, writeCalendar } = require('../lib/format/tree.js');
+const { KYIV, zoned, plain } = require('../tools/testing.js');
 
 const HEAD = ['VERSION:2.0', 'PRODID:-//Example//Test//EN'];
 const REQUIRED = ['UID:1', 'DTSTAMP:20260101T000000Z'];
@@ -39,8 +40,6 @@ const read = (lines) => {
   return { data, problems };
 };
 
-const plain = (data) => JSON.parse(JSON.stringify(data));
-
 // Reads without a problem and returns the event
 const readEvent = (...lines) => {
   const { data, problems } = read(inEvent(...lines));
@@ -64,9 +63,7 @@ const write = (data) => formatComponent(writeCalendar(data));
 
 const START = { kind: 'utc', value: '2026-01-05T09:00:00', zone: 'UTC' };
 const EVENT = { uid: '1', stamp: START, start: START };
-const KYIV = 'Europe/Kyiv';
 
-const zoned = (value, zone = KYIV) => ({ kind: 'zoned', value, zone });
 const writeEvent = (fields) => write({ events: [{ ...EVENT, ...fields }] });
 const property = (name, value, params = {}) => ({ name, params, value });
 

@@ -5,8 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse, serialize } = require('../lib/format/ics.js');
-
-const FIXTURES = path.join(__dirname, 'fixtures');
+const { plain, listFixtures, loadFixture } = require('../tools/testing.js');
 
 const text = (...lines) => lines.map((line) => `${line}\r\n`).join('');
 
@@ -23,21 +22,16 @@ const read = (source) => {
   return { data: parse(source, { onProblem }), problems };
 };
 
-const plain = (data) => JSON.parse(JSON.stringify(data));
-
-const names = fs
-  .readdirSync(FIXTURES)
+const names = listFixtures()
   .filter((name) => name.endsWith('.ics'))
   .sort();
-
-const load = (name) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 
 test('AC-12 AC-49 FR-ICS-83 NFR-1 NFR-2: round trip of fixtures', () => {
   let count = 0;
   for (const name of names) {
     if (name.startsWith('deviation-')) continue;
     count++;
-    const { data, problems } = read(load(name));
+    const { data, problems } = read(loadFixture(name));
     assert.deepStrictEqual(problems, [], name);
     const output = serialize(data);
     const copy = parse(output, { strict: true });
@@ -50,7 +44,7 @@ test('AC-12 AC-49 FR-ICS-83 NFR-1 NFR-2: round trip of fixtures', () => {
 test('FR-ICS-6 FR-ICS-66: each deviation is reported or thrown', () => {
   for (const name of names) {
     if (!name.startsWith('deviation-')) continue;
-    const source = load(name);
+    const source = loadFixture(name);
     const { problems } = read(source);
     assert.ok(problems.length > 0, name);
     const [[code, line]] = problems;

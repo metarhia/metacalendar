@@ -2,14 +2,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
 const { createReport } = require('../lib/error.js');
 const component = require('../lib/component.js');
+const { listFixtures, loadFixture } = require('../tools/testing.js');
 
 const { parseTree, formatTree, copyProperty, copyComponent } = component;
-
-const FIXTURES = path.join(__dirname, 'fixtures');
+const { createProperty, copyParams, readZoneName } = component;
 
 const ignore = () => {};
 const strict = createReport({ strict: true });
@@ -22,22 +20,11 @@ const throws = (text, code, line, options) => {
   assert.throws(() => parseTree(text, options, ignore), expected);
 };
 
-const loadFixture = (name) =>
-  fs.readFileSync(path.join(FIXTURES, `${name}.ics`), 'utf8');
-
-const listFixtures = () =>
-  fs.readdirSync(FIXTURES).filter((name) => name.endsWith('.ics'));
-
 const createNode = (name, properties = [], components = []) => ({
   name,
   properties,
   components,
 });
-
-const createProperty = (name, value, fields) => {
-  const params = Object.assign(Object.create(null), fields);
-  return { name, params, value };
-};
 
 test('FR-ICS-1 NFR-6: limit of length is checked first', () => {
   const text = wrap();
@@ -249,7 +236,7 @@ test('FR-ICS-70 FR-ICS-74: the writer refuses a broken tree', () => {
 });
 
 test('FR-ICS-77 FR-ICS-78: the writer does not change the tree', () => {
-  const text = loadFixture('prototype-sample');
+  const text = loadFixture('prototype-sample.ics');
   const tree = parseTree(text, {}, strict);
   const copy = copyComponent(tree);
   const first = formatTree(tree);
@@ -289,7 +276,7 @@ test('FR-ICS-83 NFR-1 NFR-2 AC-12: fixtures give equal trees', () => {
   const names = listFixtures();
   assert.ok(names.length > 0);
   for (const name of names) {
-    const text = loadFixture(path.basename(name, '.ics'));
+    const text = loadFixture(name);
     const tree = copyComponent(parseTree(text, {}, ignore));
     const written = formatTree(tree);
     const again = copyComponent(parseTree(written, {}, strict));
@@ -305,7 +292,7 @@ test('FR-ICS-66 AC-13 AC-14: fixtures with deviations of lines', () => {
     'deviation-blank-line.ics': [['BLANK_LINE', 4]],
   };
   for (const name of listFixtures()) {
-    const text = loadFixture(path.basename(name, '.ics'));
+    const text = loadFixture(name);
     const problems = [];
     const onProblem = ({ code, line }) => problems.push([code, line]);
     parseTree(text, {}, createReport({ onProblem }));
@@ -317,7 +304,7 @@ test('FR-ICS-66 AC-13 AC-14: fixtures with deviations of lines', () => {
 });
 
 test('AC-12: the sample of the prototype', () => {
-  const text = loadFixture('prototype-sample');
+  const text = loadFixture('prototype-sample.ics');
   const { components } = parseTree(text, {}, strict);
   const [zone, first, second] = components;
   assert.deepStrictEqual(
@@ -367,4 +354,39 @@ test('NFR-7: reading time is not quadratic on long runs', () => {
     // Quadratic time would be 64 times longer, the rest is left for noise
     assert.ok(large < small * 32 + 5e7);
   }
+});
+
+test('component: create a property', () => {
+  const empty = createProperty('UID', '1');
+  assert.deepStrictEqual(
+    { ...empty, params: { ...empty.params } },
+    {
+      name: 'UID',
+      params: {},
+      value: '1',
+    },
+  );
+  const { params } = createProperty('DTSTART', '', { TZID: ['X'] });
+  assert.strictEqual(Object.getPrototypeOf(params), null);
+  assert.deepStrictEqual({ ...params }, { TZID: ['X'] });
+});
+
+test('component: copy params without some of them', () => {
+  const source = { CN: ['A'], ROLE: ['CHAIR'] };
+  const copy = copyParams(source, ['ROLE']);
+  assert.strictEqual(Object.getPrototypeOf(copy), null);
+  assert.deepStrictEqual({ ...copy }, { CN: ['A'] });
+  assert.notStrictEqual(copy.CN, source.CN);
+  assert.deepStrictEqual({ ...copyParams(source) }, source);
+});
+
+test('component: name of a zone', () => {
+  const zone = (properties) => ({
+    name: 'VTIMEZONE',
+    properties,
+    components: [],
+  });
+  const tzid = createProperty('TZID', 'A\\, B');
+  assert.strictEqual(readZoneName(zone([tzid])), 'A, B');
+  assert.strictEqual(readZoneName(zone([])), '');
 });

@@ -3,8 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { Zones, isSystemZone, buildZone } = require('../lib/zone.js');
+const { Zones, isSystemZone } = require('../lib/zone.js');
+const { indexZones, hasSameOffsets } = require('../lib/zone.js');
+const { buildZone } = require('../lib/zone-builder.js');
 const { Steps } = require('../lib/recurrence.js');
+const { toWall, parseDuration } = require('../lib/time.js');
+const { utc, zoned, floating, day } = require('../tools/testing.js');
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -20,11 +24,6 @@ const NAMES = [
   'Pacific/Apia',
   'Europe/Dublin',
 ];
-
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const zoned = (value, zone) => ({ kind: 'zoned', value, zone });
-const floating = (value) => ({ kind: 'floating', value, zone: '' });
-const date = (value) => ({ kind: 'date', value, zone: '' });
 
 const at = (text) => Date.parse(text);
 const iso = (instant) => new Date(instant).toISOString().replace('.000Z', 'Z');
@@ -147,6 +146,13 @@ const intlOffset = (name, instant) => {
 const offsetOf = (zones, name, instant) =>
   zones.instantToWall(instant, name) - instant;
 
+// Weeks and days are nominal, the rest is exact, RFC 5545, 3.3.6
+const add = (zones, time, duration) => {
+  const { days, exact } = parseDuration(duration);
+  const wall = toWall(time) + days * DAY;
+  return zones.wallToInstant(wall, time.zone) + exact;
+};
+
 const valueOf = ({ properties }, key) => {
   const found = properties.find(({ name }) => name === key);
   return found && found.value;
@@ -176,8 +182,8 @@ test('FR-ZONE-3 FR-ZONE-4: floating and date use the option', () => {
   const zones = new Zones({ zone: 'America/New_York' });
   const start = zones.toInstant(floating('2026-01-05T09:00:00'));
   assert.strictEqual(iso(start), '2026-01-05T14:00:00Z');
-  const day = zones.toInstant(date('2026-01-05'));
-  assert.strictEqual(iso(day), '2026-01-05T05:00:00Z');
+  const midnight = zones.toInstant(day('2026-01-05'));
+  assert.strictEqual(iso(midnight), '2026-01-05T05:00:00Z');
   const wall = zones.wallToInstant(at('2026-01-05T09:00:00Z'), '');
   assert.strictEqual(wall, start);
 });
@@ -187,8 +193,8 @@ test('FR-ZONE-5 FR-ZONE-6 FR-ZONE-49 AC-29: option is required', () => {
   const required = fails('ZONE_REQUIRED');
   const local = floating('2026-01-05T09:00:00');
   assert.throws(() => zones.toInstant(local), required);
-  assert.throws(() => zones.toInstant(date('2026-01-05')), required);
-  assert.throws(() => zones.add(date('2026-01-05'), 'P1D'), required);
+  assert.throws(() => zones.toInstant(day('2026-01-05')), required);
+  assert.throws(() => add(zones, day('2026-01-05'), 'P1D'), required);
   assert.throws(() => zones.instantToWall(0, ''), required);
 });
 
@@ -510,7 +516,7 @@ test('FR-ZONE-26 FR-ZONE-27 AC-25 AC-26: gaps and overlaps', () => {
 
 test('FR-ZONE-28: midnight in a gap', () => {
   const zones = new Zones({ zone: 'America/Sao_Paulo' });
-  const instant = zones.toInstant(date('2018-11-04'));
+  const instant = zones.toInstant(day('2018-11-04'));
   assert.strictEqual(iso(instant), '2018-11-04T03:00:00Z');
   const wall = zones.instantToWall(instant, 'America/Sao_Paulo');
   assert.strictEqual(iso(wall), '2018-11-04T01:00:00Z');
@@ -529,16 +535,16 @@ test('FR-ZONE-29 FR-ZONE-30 FR-ZONE-31: durations', () => {
     ['2026-03-30T03:00:00', '-P1DT1H', '2026-03-29T00:00:00Z'],
   ];
   for (const [value, duration, expected] of cases) {
-    const instant = zones.add(zoned(value, 'Europe/Kyiv'), duration);
+    const instant = add(zones, zoned(value, 'Europe/Kyiv'), duration);
     assert.strictEqual(iso(instant), expected, duration);
   }
-  const wrong = () => zones.add(utc('2026-01-01T00:00:00'), 'P1Y');
+  const wrong = () => add(zones, utc('2026-01-01T00:00:00'), 'P1Y');
   assert.throws(wrong, fails('INVALID_VALUE'));
 });
 
 test('FR-ZONE-32: a day in UTC', () => {
   const zones = new Zones();
-  const instant = zones.add(utc('2026-03-28T22:00:00'), 'P1D');
+  const instant = add(zones, utc('2026-03-28T22:00:00'), 'P1D');
   assert.strictEqual(iso(instant), '2026-03-29T22:00:00Z');
 });
 
@@ -728,6 +734,80 @@ test('FR-ZONE-47: the last years', () => {
 test('FR-ZONE-37: unknown zone can not be built', () => {
   assert.throws(() => buildZone('Nowhere', 0, 0), fails('UNKNOWN_ZONE'));
   assert.throws(() => buildZone('+02:00', 0, 0), fails('UNKNOWN_ZONE'));
+});
+
+test('FR-ZONE-10: the first of zones with one name is used', () => {
+  const first = fixed('Kyiv\\, Office', '+0200');
+  const other = { ...fixed('Other', '+0200'), name: 'VTODO' };
+  const nameless = { ...first, properties: [] };
+  const second = fixed('Kyiv\\, Office', '+0300');
+  const zones = indexZones([nameless, other, first, second]);
+  assert.deepStrictEqual([...zones], [['Kyiv, Office', first]]);
+});
+
+test('zone: comparison of offsets', () => {
+  const name = 'America/New_York';
+  const system = { zones: new Zones(), name };
+  const own = { zones: new Zones({ components: [newYork('Office')] }) };
+  const office = { ...own, name: 'Office' };
+  const last = at('2026-06-01T00:00:00Z');
+  const check = (left, right, first) => [
+    hasSameOffsets(left, right, at(first), last),
+    hasSameOffsets(right, left, at(first), last),
+  ];
+  const from = '1975-06-01T00:00:00Z';
+  assert.deepStrictEqual(check(system, office, from), [true, true]);
+  // The example has no changes before 1967
+  const early = '1950-01-01T00:00:00Z';
+  assert.deepStrictEqual(check(system, office, early), [false, false]);
+  // Rules of the USA and Canada differ from 1974 to 1975
+  const toronto = { zones: new Zones(), name: 'America/Toronto' };
+  assert.deepStrictEqual(check(system, toronto, from), [true, true]);
+  const winter = '1973-12-01T00:00:00Z';
+  assert.deepStrictEqual(check(system, toronto, winter), [false, false]);
+  // A change that is an hour later
+  const late = newYork('Late');
+  const properties = late.components[5].properties.map((item) =>
+    item.name === 'DTSTART' ? property('DTSTART:20070311T030000') : item,
+  );
+  late.components[5] = { ...late.components[5], properties };
+  const moved = { zones: new Zones({ components: [late] }), name: 'Late' };
+  assert.deepStrictEqual(check(office, moved, from), [false, false]);
+});
+
+test('zone: the cache of blocks has a limit', () => {
+  const { prototype } = Intl.DateTimeFormat;
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'format');
+  let reads = 0;
+  const counter = {
+    get format() {
+      reads++;
+      return Reflect.apply(descriptor.get, this, []);
+    },
+  };
+  const zones = new Zones();
+  const readAgain = () => {
+    const before = reads;
+    zones.instantToWall(0, NAMES[0]);
+    return reads - before;
+  };
+  const counted = Object.getOwnPropertyDescriptor(counter, 'format');
+  Object.defineProperty(prototype, 'format', counted);
+  try {
+    readAgain();
+    assert.strictEqual(readAgain(), 0);
+    // More than 1300 blocks of 189 days in each zone
+    const to = Date.UTC(2500, 0, 1);
+    for (const name of NAMES.slice(1, 5)) {
+      for (let time = Date.UTC(1800, 0, 1); time < to; time += 189 * DAY) {
+        zones.instantToWall(time, name);
+      }
+    }
+    assert.ok(readAgain() > 0);
+    assert.strictEqual(readAgain(), 0);
+  } finally {
+    Object.defineProperty(prototype, 'format', descriptor);
+  }
 });
 
 test('zone: repeated conversions are fast', () => {

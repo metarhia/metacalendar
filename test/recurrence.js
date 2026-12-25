@@ -5,13 +5,13 @@ const assert = require('node:assert');
 const { toWall, fromWall, parseDateTime } = require('../lib/time.js');
 const { SECOND, HOUR, DAY } = require('../lib/time.js');
 const recurrence = require('../lib/recurrence.js');
+const { KYIV } = require('../tools/testing.js');
 
 const { parseRule, formatRule, checkRule, expand, Steps } = recurrence;
 
 const INVALID = { name: 'CalendarError', code: 'INVALID_VALUE' };
 const LIMIT = { name: 'CalendarError', code: 'LIMIT_EXCEEDED' };
 const NEW_YORK = 'America/New_York';
-const KYIV = 'Europe/Kyiv';
 
 const wall = (value) => {
   const text = value.includes('T') ? value : `${value}T09:00`;
@@ -60,13 +60,11 @@ const series = (zone, start, raw, limit = Infinity, options = {}) => {
   const { toInstant, toLocal } = ZONES[zone];
   const rule = parseRule(raw);
   const first = wall(start);
-  const until = rule.until ? toWall(rule.until) : Infinity;
   const instants = [toInstant(first)];
   const walls = expand({
     start: first,
     rule,
     toInstant,
-    until,
     steps: new Steps(),
     ...options,
   });
@@ -659,31 +657,30 @@ test('FR-RECUR-30 FR-RECUR-31: only the rule, not before start', () => {
 });
 
 test('FR-RECUR-36: inclusive until, exclusive before', () => {
-  const until = wall('2026-01-07');
-  const third = dates('2026-01 5-7');
-  assert.deepStrictEqual(plain('2026-01-05', 'FREQ=DAILY', { until }), third);
-  const before = until;
+  const raw = 'FREQ=DAILY;UNTIL=20260107T090000Z';
+  assert.deepStrictEqual(plain('2026-01-05', raw), dates('2026-01 5-7'));
+  const earlier = 'FREQ=DAILY;UNTIL=20260107T085959Z';
+  assert.deepStrictEqual(plain('2026-01-05', earlier), dates('2026-01 5,6'));
+  const before = wall('2026-01-07');
   const second = dates('2026-01 5,6');
   assert.deepStrictEqual(plain('2026-01-05', 'FREQ=DAILY', { before }), second);
   const early = { before: wall('2026-01-05') };
   assert.deepStrictEqual(plain('2026-01-05', 'FREQ=DAILY', early), []);
-  // UNTIL of the rule is used when the option is absent
-  const raw = 'FREQ=DAILY;UNTIL=20260107T090000Z';
-  assert.deepStrictEqual(plain('2026-01-05', raw), third);
 });
 
 test('FR-ZONE-18: expansion with a fixed offset', () => {
-  const rule = parseRule('FREQ=YEARLY;BYMONTH=3;BYDAY=2SU');
   const toInstant = (local) => local + 5 * HOUR;
-  const until = Date.UTC(2009, 2, 8, 7);
   const start = wall('2007-03-11T02:00');
-  const steps = new Steps();
-  const walls = expand({ start, rule, toInstant, until, steps });
   const expected = ['2007-03-11', '2008-03-09', '2009-03-08'];
-  assert.deepStrictEqual(
-    [...walls],
-    expected.map((date) => wall(`${date}T02:00`)),
-  );
+  // The same instant in UTC and in the local time of the rule
+  for (const until of ['20090308T070000Z', '20090308T020000']) {
+    const rule = parseRule(`FREQ=YEARLY;BYMONTH=3;BYDAY=2SU;UNTIL=${until}`);
+    const walls = expand({ start, rule, toInstant, steps: new Steps() });
+    assert.deepStrictEqual(
+      [...walls],
+      expected.map((date) => wall(`${date}T02:00`)),
+    );
+  }
 });
 
 test('leap second is the last second of a minute', () => {
@@ -792,6 +789,21 @@ test('FR-RECUR-1 FR-RECUR-85: parts in any order, FREQ is first', () => {
   assert.deepStrictEqual(rule, expected);
   const raw = 'FREQ=MONTHLY;COUNT=3;WKST=SU;BYDAY=1MO,-1SU';
   assert.strictEqual(formatRule(rule), raw);
+});
+
+test('FR-RECUR-1: lists of parts', () => {
+  const raw =
+    'BYSETPOS=1;BYMONTH=1;BYWEEKNO=1;BYYEARDAY=1;BYMONTHDAY=1;BYDAY=MO;' +
+    'BYHOUR=1;BYMINUTE=1;BYSECOND=1;WKST=SU;COUNT=2;INTERVAL=2;FREQ=YEARLY';
+  const rule = parseRule(raw);
+  const fields = recurrence.RULE_FIELDS.filter((field) => field !== 'until');
+  assert.deepStrictEqual(Object.keys(rule), fields);
+  const names = formatRule(rule)
+    .replace(/=[^;]+/g, '')
+    .split(';');
+  const isNumeric = (name) => name !== 'BYDAY' && name.startsWith('BY');
+  assert.deepStrictEqual(recurrence.RULE_LISTS, names.filter(isNumeric));
+  assert.deepStrictEqual(recurrence.RULE_NUMBERS, ['INTERVAL', 'COUNT']);
 });
 
 test('FR-RECUR-1: every part is read and written', () => {

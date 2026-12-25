@@ -3,14 +3,22 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const scheduling = require('../lib/scheduling.js');
-const { request, reply, cancel, apply, sameAddress } = scheduling;
+const { sameAddress } = require('../lib/value.js');
+const { request, reply, cancel, apply } = require('../lib/scheduling.js');
 const { checkCalendar } = require('../lib/schema.js');
-const { Zones, buildZone } = require('../lib/zone.js');
+const { Zones } = require('../lib/zone.js');
+const { buildZone } = require('../lib/zone-builder.js');
 const { occurrences } = require('../lib/occurrence.js');
 const ics = require('../lib/format/ics.js');
+const {
+  KYIV,
+  utc,
+  zoned,
+  floating,
+  day,
+  plain,
+} = require('../tools/testing.js');
 
-const KYIV = 'Europe/Kyiv';
 const NEW_YORK = 'America/New_York';
 const MARCUS = 'mailto:marcus@metarhia.com';
 const ANN = 'mailto:ann@example.com';
@@ -18,10 +26,6 @@ const BOB = 'mailto:bob@example.com';
 const UID = 'call-1';
 const FULL = '2026-01-01T00:00:00Z';
 
-const utc = (value) => ({ kind: 'utc', value, zone: 'UTC' });
-const zoned = (value, zone = KYIV) => ({ kind: 'zoned', value, zone });
-const date = (value) => ({ kind: 'date', value, zone: '' });
-const floating = (value) => ({ kind: 'floating', value, zone: '' });
 const minute = (number) =>
   utc(`2026-01-01T10:${String(number).padStart(2, '0')}:00`);
 
@@ -92,7 +96,6 @@ const without = (record, ...names) => {
   for (const name of names) delete copy[name];
   return copy;
 };
-const plain = (value) => JSON.parse(JSON.stringify(value));
 const same = (actual, expected) =>
   assert.deepStrictEqual(plain(actual), plain(expected));
 const code = (expected) => ({ name: 'CalendarError', code: expected });
@@ -339,7 +342,7 @@ test('FR-SCHED-73: RECURRENCE-ID that is not an instance', () => {
   const wrong = [
     zoned('2026-01-13T09:00:00'),
     zoned('2026-02-02T09:00:00'),
-    date('2026-01-12'),
+    day('2026-01-12'),
     excluded,
   ];
   for (const recurrenceId of wrong) {
@@ -360,10 +363,10 @@ test('FR-SCHED-73: RECURRENCE-ID that is not an instance', () => {
 test('FR-SCHED-72: instances of RDATE, all-day and floating series', () => {
   const start = utc('2026-01-20T12:00:00');
   const period = { start, duration: 'PT3H' };
-  const day = zoned('2026-01-21T09:00:00');
+  const added = zoned('2026-01-21T09:00:00');
   const raw = '20260122T070000Z';
   const extra = [property('RDATE', raw, { 'X-A': ['1'] })];
-  const dates = calendar([createEvent({ include: [period, day], extra })]);
+  const dates = calendar([createEvent({ include: [period, added], extra })]);
   const check = (source, recurrenceId, expected) => {
     const options = { recurrenceId };
     const message = cancel(source, UID, options, T1);
@@ -377,14 +380,14 @@ test('FR-SCHED-72: instances of RDATE, all-day and floating series', () => {
   };
   const local = zoned('2026-01-20T14:00:00');
   check(dates, local, [local, undefined, 'PT3H']);
-  check(dates, day, [day, zoned('2026-01-21T10:00:00'), undefined]);
+  check(dates, added, [added, zoned('2026-01-21T10:00:00'), undefined]);
   const third = zoned('2026-01-22T09:00:00');
   check(dates, third, [third, zoned('2026-01-22T10:00:00'), undefined]);
-  const rule = { freq: 'DAILY', until: date('2026-01-07') };
-  const fields = { rule, start: date('2026-01-05'), end: date('2026-01-07') };
+  const rule = { freq: 'DAILY', until: day('2026-01-07') };
+  const fields = { rule, start: day('2026-01-05'), end: day('2026-01-07') };
   const allDay = calendar([createEvent(fields)]);
-  const last = date('2026-01-07');
-  check(allDay, last, [last, date('2026-01-09'), undefined]);
+  const last = day('2026-01-07');
+  check(allDay, last, [last, day('2026-01-09'), undefined]);
   const morning = floating('2026-01-05T09:00:00');
   const daily = { freq: 'DAILY' };
   const local2 = createEvent({ rule: daily, start: morning, duration: 'P1D' });
@@ -800,6 +803,22 @@ test('FR-SCHED-47: a difference in the future counts', () => {
   assert.strictEqual(result.events[0].start.zone, 'Europe/Kyiv-2');
 });
 
+test('FR-SCHED-47: a date shows when a zone is used', () => {
+  // Kyiv has the same offsets as the other zone in 1970, but not in 2026
+  const first = Date.UTC(1970, 0, 1);
+  const { components, ...rest } = buildZone(KYIV, first, first);
+  const other = zone(KYIV, '+0900').components[0];
+  other.properties[0].value = '20200101T000000';
+  const zones = [{ ...rest, components: [...components, other] }];
+  const params = { VALUE: ['DATE'], TZID: [KYIV] };
+  const extra = [property('X-DUE', '20260106', params)];
+  const event = createEvent({ start: T0, end: undefined, extra });
+  const result = apply({}, message('REQUEST', [event], { zones }));
+  assert.deepStrictEqual(zoneNames(result), ['Europe/Kyiv-2']);
+  const [added] = result.events[0].extra;
+  assert.deepStrictEqual(added.params.TZID, ['Europe/Kyiv-2']);
+});
+
 test('FR-SCHED-49 FR-SCHED-58: unknown uid', () => {
   const [attendee] = createEvent().attendees;
   const event = createEvent({ attendees: [attendee] });
@@ -985,6 +1004,54 @@ test('FR-SCHED-5: zones in the text of a message', () => {
   assert.deepStrictEqual(zoneNames(request(source, UID, T1)), ['Office']);
   const plainText = ics.serialize(request(calendar([createEvent()]), UID, T1));
   assert.match(plainText, /BEGIN:VTIMEZONE\r\nTZID:Europe\/Kyiv\r\n/);
+});
+
+test('FR-SCHED-5 FR-SCHED-48: zones in parameters of fields', () => {
+  const own = { TZID: ['Own'] };
+  const [ann, bob] = createEvent().attendees;
+  const alarms = [{ ...ALARM, params: { TRIGGER: own } }];
+  const events = [
+    createEvent({ params: { SUMMARY: own } }),
+    createEvent({ organizer: { address: MARCUS, params: own } }),
+    createEvent({ attendees: [{ ...ann, params: own }, bob] }),
+    createEvent({ alarms }),
+  ];
+  const zones = [zone('Own', '+0330')];
+  for (const event of events) {
+    const invitation = request(calendar([event], { zones }), UID, T1);
+    assert.deepStrictEqual(zoneNames(invitation), ['Own']);
+    assert.match(ics.serialize(invitation), /TZID=Own/);
+    const source = calendar([], { zones: [zone('Own', '+0100')] });
+    const result = apply(source, invitation);
+    assert.deepStrictEqual(zoneNames(result), ['Own', 'Own-2']);
+    const text = JSON.stringify(result.events);
+    assert.match(text, /"Own-2"/);
+    assert.doesNotMatch(text, /"Own"/);
+  }
+});
+
+test('FR-SCHED-65: an instance of a series with times in a gap', () => {
+  // 03:30 on 29 March is in a gap, so its end at 04:10 seems to be earlier
+  const start = zoned('2026-03-29T03:30:00');
+  const end = zoned('2026-03-29T04:10:00');
+  const source = calendar([createSeries({ start, end })]);
+  const recurrenceId = zoned('2026-04-05T03:30:00');
+  const answer = reply(source, UID, ANN, 'DECLINED', { recurrenceId }, T1);
+  same(answer.events[0].end, zoned('2026-04-05T04:10:00'));
+
+  const range = createOverride({
+    recurrenceId: start,
+    start: zoned('2026-03-29T10:00:00'),
+    end: zoned('2026-03-29T11:00:00'),
+    params: RANGE,
+  });
+  const first = zoned('2026-03-22T03:30:00');
+  const moved = calendar([
+    createSeries({ start: first, end: undefined }),
+    range,
+  ]);
+  const other = reply(moved, UID, ANN, 'DECLINED', { recurrenceId }, T1);
+  same(other.events[0].start, zoned('2026-04-05T10:00:00'));
 });
 
 const exchange = (send) => {

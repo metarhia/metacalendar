@@ -11,7 +11,7 @@ Status: Accepted
 | Components | `lib/component.js`  | Tree of components and properties                            |
 | Time       | `lib/time.js`       | Date-time and duration values                                |
 | Recurrence | `lib/recurrence.js` | Expansion of rules into occurrences                          |
-| Zones      | `lib/zone.js`       | Offsets from `VTIMEZONE` and `Intl`, building of `VTIMEZONE` |
+| Zones      | `lib/zone*.js`      | Offsets from `VTIMEZONE` and `Intl`, building of `VTIMEZONE` |
 | Formats    | `lib/format/*.js`   | One file per format: `ics`, `json`, `jcal`                   |
 | Scheduling | `lib/scheduling.js` | Messages, free/busy; functions that the model calls          |
 | Model      | `lib/calendar.js`   | `Calendar` and `CalendarEvent`                               |
