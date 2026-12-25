@@ -133,6 +133,10 @@ test('FR-EVENT-4 FR-EVENT-5: STATUS and TRANSP', () => {
 });
 
 test('FR-ICS-41 FR-ICS-52: invalid values stay in extra', () => {
+  const brokenURIs = [
+    ...['URL:metarhia.com', 'ORGANIZER:marcus@metarhia.com'],
+    ...['ATTENDEE:marcus@metarhia.com', 'ATTACH:file'],
+  ];
   const lines = [
     ...['STATUS:DONE', 'TRANSP:MAYBE', 'SEQUENCE:one', 'SEQUENCE:-1'],
     ...['URL:metarhia.com', 'ORGANIZER:marcus@metarhia.com'],
@@ -152,7 +156,9 @@ test('FR-ICS-41 FR-ICS-52: invalid values stay in extra', () => {
     const keys = ['uid', 'start', 'stamp', 'extra'];
     assert.deepStrictEqual(Object.keys(event), keys, line);
     assert.strictEqual(formatProperty(event.extra[0]), line);
-    refuse(data, 'INVALID_VALUE');
+    // FR-ICS-94
+    if (brokenURIs.includes(line)) write(data);
+    else refuse(data, 'INVALID_VALUE');
     const strict = () => readTree(inEvent(line), { strict: true });
     assert.throws(strict, { code: 'INVALID_VALUE', line: 8 }, line);
   }

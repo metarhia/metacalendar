@@ -3,6 +3,9 @@
 // Run: node --expose-gc bench/ics.js
 
 const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
 const v8 = require('node:v8');
 const { parseTree, formatTree } = require('../lib/component.js');
 const { createProperty } = require('../lib/component.js');
@@ -158,8 +161,23 @@ measureOnce(`The same zones, years 1 to 9999`, () => {
   for (const name of zoneNames) buildZone(name, wallOf(1, 1, 1), last);
 });
 
+// NFR-5: a process with a heap of 10 times the input reads it
+const HEAP = 100;
+const large = formatTree(createCalendar(9.9 * MIB));
+const reader = `
+  const text = require('node:fs').readFileSync(0, 'utf8');
+  require('./metacalendar.js').Calendar.fromICS(text);
+`;
+const { status } = spawnSync(
+  process.execPath,
+  [`--max-old-space-size=${HEAP}`, '-e', reader],
+  { cwd: path.join(__dirname, '..'), input: large },
+);
+console.log(
+  `9.9 MiB in a heap of ${HEAP} MB: ${status === 0 ? 'read' : 'failed'}`,
+);
+
 if (global.gc) {
-  const large = formatTree(createCalendar(9.9 * MIB));
   measureMemory('parseTree', large, (data) => parseTree(data, {}, ignore));
   measureMemory('Calendar.fromICS', large, (data) => Calendar.fromICS(data));
 } else {

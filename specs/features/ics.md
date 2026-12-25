@@ -284,27 +284,44 @@ These properties allow another type:
 
 ## What is tolerated
 
-| Deviation                                  | Result                                                       | Code                 |
-| ------------------------------------------ | ------------------------------------------------------------ | -------------------- |
-| `LF`, or no line break at the end          | Read                                                         | `LINE_ENDING`        |
-| A line longer than 75 octets               | Read                                                         | `LINE_LENGTH`        |
-| An empty line                              | Skipped                                                      | `BLANK_LINE`         |
-| No `VERSION`, `PRODID` or `DTSTAMP`        | The field is absent                                          | `MISSING_PROPERTY`   |
-| No components                              | An empty calendar                                            | `MISSING_PROPERTY`   |
-| Wrong escaping in `TEXT`                   | Read literally                                               | `INVALID_VALUE`      |
-| `TZID` with a `DATE`                       | `TZID` is ignored                                            | `INVALID_VALUE`      |
-| An invalid value outside FR-ICS-52         | The property is in `extra`                                   | `INVALID_VALUE`      |
-| A repeated single property                 | The first is used, the others are in `extra`                 | `DUPLICATE_PROPERTY` |
-| `DTEND` equal to `DTSTART`                 | `end` is absent, see [events.md](events.md#end-and-duration) | `INVALID_VALUE`      |
-| A time part in a rule with a `DATE` start  | The part is ignored, see [recurrence.md](recurrence.md)      | `INVALID_VALUE`      |
-| An alarm without an action or trigger      | The alarm is kept as a tree                                  | `MISSING_PROPERTY`   |
-| An alarm without another required property | It is read, see [events.md](events.md#alarms)                | `MISSING_PROPERTY`   |
+| Deviation                                           | Result                                                       | Code                 |
+| --------------------------------------------------- | ------------------------------------------------------------ | -------------------- |
+| `LF`, or no line break at the end                   | Read                                                         | `LINE_ENDING`        |
+| A line longer than 75 octets                        | Read                                                         | `LINE_LENGTH`        |
+| An empty line                                       | Skipped                                                      | `BLANK_LINE`         |
+| No `VERSION`, `PRODID` or `DTSTAMP`                 | The field is absent                                          | `MISSING_PROPERTY`   |
+| No components                                       | An empty calendar                                            | `MISSING_PROPERTY`   |
+| Wrong escaping in `TEXT`                            | Read literally                                               | `INVALID_VALUE`      |
+| `TZID` with a `DATE`                                | `TZID` is ignored                                            | `INVALID_VALUE`      |
+| An invalid value outside FR-ICS-52                  | The property is in `extra`                                   | `INVALID_VALUE`      |
+| A repeated single property                          | The first is used, the others are in `extra`                 | `DUPLICATE_PROPERTY` |
+| `DTEND` equal to `DTSTART`                          | `end` is absent, see [events.md](events.md#end-and-duration) | `INVALID_VALUE`      |
+| A time part in a rule with a `DATE` start           | The part is ignored, see [recurrence.md](recurrence.md)      | `INVALID_VALUE`      |
+| `UNTIL` with a time and a `DATE` start              | The last day, see FR-ICS-91                                  | `INVALID_VALUE`      |
+| `RECURRENCE-ID` with a midnight for a `DATE` series | The day, see FR-ICS-92                                       | `INVALID_VALUE`      |
+| `\;` in a parameter without quotes                  | A semicolon, see FR-ICS-93                                   | `INVALID_LINE`       |
+| An alarm without an action or trigger               | The alarm is kept as a tree                                  | `MISSING_PROPERTY`   |
+| An alarm without another required property          | It is read, see [events.md](events.md#alarms)                | `MISSING_PROPERTY`   |
 
 - **FR-ICS-85.** The reader must check that an event has a `DTSTART` after the
   whole calendar is read, because `METHOD` may follow the events. The rule is
   FR-EVENT-7 in [events.md](events.md#validation).
 - **FR-ICS-66.** Every row of the table must give this result without
   `strict`, and an exception with this code with `strict: true`.
+- **FR-ICS-91.** With a `DATE` start, an `UNTIL` in UTC must become the date of
+  the nearest midnight, and a local one its own date. A time that ends with
+  `:59:59` is the last second of a day, so it must give that day. Exchange
+  writes the midnight of the last day in the zone of the author. The nearest
+  midnight is wrong only for zones more than 12 hours from UTC.
+- **FR-ICS-92.** A local or zoned midnight in `RECURRENCE-ID` must become a
+  `date` when the series in the same text has a `DATE` start, or, without the
+  series, when the override itself has one.
+- **FR-ICS-93.** In a parameter without quotes, `\;` must be read as `;` when no
+  name of a parameter with `=` follows. Otherwise the backslash is an ordinary
+  character, as in section 3.1.
+- **FR-ICS-94.** The writer must write a property in `extra` whose only fault is
+  an invalid URI as it was read. Apple writes `URL;VALUE=URI:` without a value
+  and `ATTACH;VALUE=URI:Chord`, and a refusal would lose the whole event.
 
 Unknown names, caret sequences and `X-` data are not deviations. They are never
 reported.

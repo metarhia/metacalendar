@@ -20,7 +20,10 @@ Status: Accepted
   `RECURRENCE-ID` it is thrown. A rule part that RFC 5545 tells to ignore is
   ignored and reported.
 - The writer always follows RFC 5545: `CRLF`, folding at 75 octets, escaping.
-  It throws instead of writing an invalid calendar.
+  It throws
+  instead of writing an invalid calendar. The one exception is an invalid URI in
+  `extra`, which is written as it was read: it is common in files of Apple and
+  does not change the time or the meaning of an event.
 
 ## Why
 

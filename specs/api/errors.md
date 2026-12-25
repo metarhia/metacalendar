@@ -20,7 +20,7 @@ must not contain values from the calendar, see NFR-9.
 | `MISSING_PROPERTY`   | A required property is absent                                        | Depends  |
 | `INVALID_VALUE`      | The value does not match the type of the property                    | Depends  |
 | `DUPLICATE_PROPERTY` | A property that may occur once occurs again                          | Reported |
-| `INVALID_LINE`       | No `:`, bad name or bad parameters                                   | Thrown   |
+| `INVALID_LINE`       | No `:`, bad name or bad parameters                                   | Depends  |
 | `UNBALANCED`         | `BEGIN` and `END` do not match                                       | Thrown   |
 | `NO_CALENDAR`        | The text has no `VCALENDAR`                                          | Thrown   |
 | `MULTIPLE_CALENDARS` | More than one `VCALENDAR`                                            | Thrown   |

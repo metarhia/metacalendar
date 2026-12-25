@@ -71,7 +71,8 @@ const accepted = [];
 for (const name of listFixtures()) {
   const data = ics.parse(loadFixture(name));
   try {
-    ics.serialize(data);
+    // An invalid URI is written, but is not strict
+    ics.parse(ics.serialize(data), { strict: true });
     accepted.push([name, data]);
   } catch (error) {
     assert.strictEqual(error.name, 'CalendarError');

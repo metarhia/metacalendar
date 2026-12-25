@@ -174,7 +174,9 @@ instance too.
 - **FR-RECUR-35.** `COUNT` must not include instances that only `RDATE` gives.
 - **FR-RECUR-36.** `UNTIL` must be inclusive: an instance with this start is in
   the series.
-- **FR-RECUR-37.** `UNTIL` must have the kind of the table below. Any other kind
+- **FR-RECUR-37.** `UNTIL` must have the kind of the table below (the ICS and
+  jCal readers also accept the forms of [FR-ICS-91](ics.md#what-is-tolerated)
+  and correct them). Any other kind
   must be `INVALID_VALUE` (3.3.10).
 
 | `DTSTART`  | `UNTIL`    | Example                  |

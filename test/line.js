@@ -492,3 +492,26 @@ test('FR-ICS-89: limits must be integers', () => {
   assert.strictEqual(readLimits({ limits: { depth: 100 } }).depth, 100);
   assert.throws(() => readLimits({ limits: { depth: 101 } }), TypeError);
 });
+
+test('FR-ICS-93: a semicolon after a backslash', () => {
+  const problems = [];
+  const report = (code, message, line) => void problems.push([code, line]);
+  const parse = (text) => parseLine(text, 5, report);
+  const escaped = parse('X-A;X-B=1\\; 2\\; 3;X-C=4:v');
+  assert.deepStrictEqual(
+    { ...escaped.params },
+    { 'X-B': ['1; 2; 3'], 'X-C': ['4'] },
+  );
+  assert.strictEqual(escaped.value, 'v');
+  assert.deepStrictEqual(problems, [['INVALID_LINE', 5]]);
+  // A backslash may be the last character of a value
+  const plain = parse('X-A;X-B=C:v');
+  assert.strictEqual(plain.value, 'v');
+  const ordinary = parse('X-A;X-B=C\\;X-C=4:v');
+  assert.deepStrictEqual(
+    { ...ordinary.params },
+    { 'X-B': ['C\\'], 'X-C': ['4'] },
+  );
+  assert.deepStrictEqual(parse('X-A;X-B="C\\;D":v').params['X-B'], ['C\\;D']);
+  assert.strictEqual(problems.length, 1);
+});

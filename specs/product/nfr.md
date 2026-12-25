@@ -9,11 +9,11 @@ fail CI, because shared machines differ in speed.
 
 ## Correctness
 
-| Id     | Requirement           | Target                                                                                                                                                                                                                                                 | How it is checked                                                                                                    |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| NFR-1  | Standards conformance | Output follows RFC 5545, iTIP messages follow RFC 5546, jCal follows RFC 7265                                                                                                                                                                          | Examples of the RFCs as fixtures; output of all fixtures is read with `strict: true` without errors                  |
-| NFR-2  | Lossless round trip   | 100% of the fixtures that the writer accepts give an equal `toJSON()` after ICS, own JSON and jCal round trips, except for a `VTIMEZONE` or a default `PRODID` that the writer adds and the changes of FR-JSON-47, see [ADR-3](../adr/003-lossless.md) | A test over all fixtures and formats                                                                                 |
-| NFR-10 | Determinism           | The same input, options and zone data give the same result under any process time zone and locale                                                                                                                                                      | The test suite runs with `TZ` set to `UTC`, `America/New_York` and `Asia/Kathmandu`, and with two values of `LC_ALL` |
+| Id     | Requirement           | Target                                                                                                                                                                                                                                                  | How it is checked                                                                                                    |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| NFR-1  | Standards conformance | Output follows RFC 5545, iTIP messages follow RFC 5546, jCal follows RFC 7265                                                                                                                                                                           | Examples of the RFCs as fixtures; output of all fixtures is read with `strict: true` without errors                  |
+| NFR-2  | Lossless round trip   | 100% of the fixtures that the writer accepts give an equal `toJSON()` after ICS, own JSON and jCal round trips, except for a `VTIMEZONE` or a default `PRODID` that the writer adds, and the changes of FR-JSON-47, see [ADR-3](../adr/003-lossless.md) | A test over all fixtures and formats                                                                                 |
+| NFR-10 | Determinism           | The same input, options and zone data give the same result under any process time zone and locale                                                                                                                                                       | The test suite runs with `TZ` set to `UTC`, `America/New_York` and `Asia/Kathmandu`, and with two values of `LC_ALL` |
 
 Zone data of `Intl` belongs to Node.js and may differ between versions. A
 `VTIMEZONE` in the calendar removes this difference, see
@@ -22,11 +22,11 @@ Zone data of `Intl` belongs to Node.js and may differ between versions. A
 
 ## Performance and memory
 
-| Id    | Requirement         | Target                                                                                                                                                                                                                                              | How it is checked            |
-| ----- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| NFR-3 | Reading and writing | _Initial_: 1 MiB of ICS is read in 200 ms and written in 200 ms, median of 20 runs after warm-up                                                                                                                                                    | Benchmark                    |
-| NFR-4 | Recurrence          | _Initial_: 1 000 occurrences of a weekly rule in one zone in 50 ms, median of 20 runs after warm-up. A query that reaches the default step limit ends in 5 s on the oldest supported Node.js, on the reference machine without other load           | Benchmark                    |
-| NFR-5 | Memory              | Heap growth while reading 10 MiB of an ordinary calendar is at most 10 times the input, measured as the largest used heap before a garbage collection. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB | Benchmark with `--expose-gc` |
+| Id    | Requirement         | Target                                                                                                                                                                                                                                    | How it is checked            |
+| ----- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| NFR-3 | Reading and writing | _Initial_: 1 MiB of ICS is read in 200 ms and written in 200 ms, median of 20 runs after warm-up                                                                                                                                          | Benchmark                    |
+| NFR-4 | Recurrence          | _Initial_: 1 000 occurrences of a weekly rule in one zone in 50 ms, median of 20 runs after warm-up. A query that reaches the default step limit ends in 5 s on the oldest supported Node.js, on the reference machine without other load | Benchmark                    |
+| NFR-5 | Memory              | An ordinary calendar of 10 MiB is read in a heap of 100 MB, 10 times the input. Occurrences are not collected: a query over 1 000 000 steps grows the heap by at most 10 MiB                                                              | Benchmark with `--expose-gc` |
 
 Measured on 2026-12-25 with `node --expose-gc bench/ics.js`, Node.js 24.18,
 Intel Core i7-12700H, through the public API, except for NFR-13:
@@ -35,12 +35,14 @@ Intel Core i7-12700H, through the public API, except for NFR-13:
 | ------ | ---------------------------------------------------------------------------------------------------------------------- | ---------- |
 | NFR-3  | 1 MiB is read in 46 ms and written in 69 ms                                                                            | Yes        |
 | NFR-4  | 1 000 weekly occurrences in 4 ms. The heaviest query found to the step limit: 1.7 s on Node.js 24, 3.4 s on Node.js 18 | Yes        |
-| NFR-5  | Reading 9.9 MiB grows the heap by 9.2 times the input, 3.3 is kept                                                     | Yes        |
+| NFR-5  | 9.9 MiB is read in a heap of 60 MB but not of 50 MB; the result takes 3.3 times the input                              | Yes        |
 | NFR-13 | The package is 204 kB unpacked, 57 kB packed                                                                           | Yes        |
 
 `parser.ics` converts each `VEVENT` when its `END` is read, so the tree of the
 whole text never exists together with the model. The number is for an ordinary
-calendar; for text made to cost memory see the note under NFR-6.
+calendar; for text made to cost memory see the note under NFR-6. The largest
+heap before a garbage collection is not a good measure: it was between 9 and
+14.5 times the input in equal runs.
 
 The time of a query is linear in `steps`, 1.5 to 3.5 µs for a step, and the call
 is synchronous. A server that must not stop for seconds sets `steps` lower:

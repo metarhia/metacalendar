@@ -60,7 +60,7 @@ const fixtures = listFixtures().map((name) => [name, loadFixture(name)]);
 
 const isWritable = (calendar) => {
   try {
-    calendar.toICS();
+    parser.ics(calendar.toICS(), { strict: true });
     return true;
   } catch (error) {
     assert.ok(error instanceof CalendarError);
