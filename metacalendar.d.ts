@@ -152,7 +152,12 @@ export class Calendar {
 export interface ReadOptions {
   strict?: boolean;
   onProblem?: (error: CalendarError) => void;
-  limits?: { length?: number; depth?: number; components?: number };
+  limits?: {
+    length?: number;
+    depth?: number;
+    components?: number;
+    items?: number;
+  };
 }
 
 export interface ZoneOptions {

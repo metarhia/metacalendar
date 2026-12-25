@@ -455,7 +455,12 @@ test('error: invalid value and missing property', () => {
 });
 
 test('error: limits have defaults', () => {
-  const defaults = { length: 10485760, depth: 8, components: 100000 };
+  const defaults = {
+    length: 10485760,
+    depth: 8,
+    components: 100000,
+    items: 600000,
+  };
   assert.deepStrictEqual(readLimits(), defaults);
   assert.deepStrictEqual(readLimits({ strict: true }), defaults);
   const limits = { depth: 2, components: 0 };
@@ -479,7 +484,7 @@ test('line: unsafe texts are the ones that checkRaw refuses', () => {
 });
 
 test('FR-ICS-89: limits must be integers', () => {
-  for (const name of ['length', 'depth', 'components']) {
+  for (const name of ['length', 'depth', 'components', 'items']) {
     for (const value of [NaN, Infinity, 'a', '8', 1.5, -1, null]) {
       assert.throws(() => readLimits({ limits: { [name]: value } }), TypeError);
     }

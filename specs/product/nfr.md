@@ -47,29 +47,28 @@ is synchronous. A server that must not stop for seconds sets `steps` lower:
 100 000 is at most 0.4 s and is enough for a month of a calendar with thousands
 of events.
 
-Writing is not limited by steps. The first `VTIMEZONE` that a process builds for
-a zone reads `Intl` for the years in use: about 2 ms for current years, up to
-30 ms for the years 1 to 9999. A calendar that uses all 418 zones of `Intl` over
-all years takes 12 s on Node.js 24 and 15 s on Node.js 18, once in a process,
-and 0.1 s after that. This is accepted: the number of zones is finite, and an
-ordinary calendar uses a few.
+Writing has a limit of steps too, see
+[FR-ZONE-52](../features/time-zones.md#vtimezone-in-the-output). The first
+`VTIMEZONE` that a process builds for a zone reads `Intl` for the years in use:
+about 2 ms for current years, up to 30 ms for the years 1 to 9999. All 418 zones
+of `Intl` in current years take 0.9 s, once in a process, and calendars that
+would take more than about 2 s are refused.
 
 ## Hostile input
 
-| Id    | Requirement          | Target                                                                                                                                                                                                | How it is checked                                                                                       |
-| ----- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| NFR-6 | Limits               | Defaults: 10 485 760 code units, depth 8, 100 000 components, 1 000 000 steps in one query for all its events, see [the API](../api/README.md). Exceeding one is `LIMIT_EXCEEDED`, never a cut result | A test at each limit and one above it                                                                   |
-| NFR-7 | No catastrophic time | Reading time grows linearly. _Initial_: twice the input takes at most 3 times longer. No regular expression with backtracking that grows faster than its input                                        | Test on long runs of `;`, `"`, `\`, spaces and folds, at two sizes; each regular expression is reviewed |
-| NFR-8 | Safe names           | A name from input, such as `__proto__` or `constructor`, never changes a prototype. It is an ordinary key or is refused with an error. `params` have no prototype, see [the API](../api/README.md)    | Test for ICS, own JSON and jCal, in names and parameters                                                |
+| Id    | Requirement          | Target                                                                                                                                                                                                               | How it is checked                                                                                       |
+| ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| NFR-6 | Limits               | Defaults: 10 485 760 code units, depth 8, 100 000 components, 600 000 items, 1 000 000 steps in one query for all its events, see [the API](../api/README.md). Exceeding one is `LIMIT_EXCEEDED`, never a cut result | A test at each limit and one above it                                                                   |
+| NFR-7 | No catastrophic time | Reading time grows linearly. _Initial_: twice the input takes at most 3 times longer. No regular expression with backtracking that grows faster than its input                                                       | Test on long runs of `;`, `"`, `\`, spaces and folds, at two sizes; each regular expression is reviewed |
+| NFR-8 | Safe names           | A name from input, such as `__proto__` or `constructor`, never changes a prototype. It is an ordinary key or is refused with an error. `params` have no prototype, see [the API](../api/README.md)                   | Test for ICS, own JSON and jCal, in names and parameters                                                |
 
-The limits bound the work, but not the memory in proportion to an ordinary file.
-The worst text found is made of the shortest lines: 9.9 MiB of `A:` lines grow
-the heap by 262 times the input, 2.6 GB, in 5 to 10 s, and a process with a heap
-of 1 GB ends with an out-of-memory error that cannot be caught. Other dense
-texts, with many parameters or list values, take 34 to 82 times. A caller that
-reads text from strangers must set `limits.length` to what it expects: with
-262 144, enough for an invitation with its time zones, the worst case is about
-70 MB.
+The memory for a text depends on the number of its items more than on its
+length: without `limits.items`, 9.9 MiB of the shortest lines took 2.6 GB. With
+the default limits the worst text found takes about 470 MB for 1 s, and an
+ordinary calendar of 10 MiB is still read. JSON and jCal have more items in the
+same length, so a text of several MiB may need a larger `limits.items`. An
+application with little memory sets it lower: a text takes at most about
+0.8 KB for an item.
 
 ## Privacy
 

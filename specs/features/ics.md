@@ -132,9 +132,13 @@ cannot be there either.
   `LIMIT_EXCEEDED`. `VCALENDAR` has depth 1.
 - **FR-ICS-35.** More components than `limits.components` must be thrown as
   `LIMIT_EXCEEDED`. `VCALENDAR` is counted.
-- **FR-ICS-89.** `limits.length`, `limits.depth` and `limits.components` must be
-  integers from 0 up, and `limits.depth` at most 100. Another value must be a
+- **FR-ICS-89.** `limits.length`, `limits.depth`, `limits.components` and
+  `limits.items` must be integers from 0 up, and `limits.depth` at most 100. Another value must be a
   `TypeError` before any reading, in every format.
+- **FR-ICS-90.** A text of any format with more items than `limits.items` must be
+  thrown as `LIMIT_EXCEEDED` before it is read. The number of items is the
+  number of line feeds and of the characters `,`, `;`, `[` and `{` anywhere in
+  the text, because each line, parameter and value takes memory, however short.
 - **FR-ICS-36.** A limit must be checked when a component begins, before the
   rest of the text is read.
 

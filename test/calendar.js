@@ -150,3 +150,46 @@ test('FR-EVENT-66 FR-ICS-89: depth of components', () => {
     assert.throws(() => read(texts[index], deeper), TypeError);
   }
 });
+
+test('FR-ICS-90 NFR-6: number of items in every format', () => {
+  const { Calendar, CalendarEvent, parser, serializer } = metacalendar;
+  const start = utc('2026-01-05T09:00:00');
+  const fields = { uid: '1', stamp: start, categories: ['a', 'b;c'] };
+  const calendar = new Calendar({ events: [{ ...fields, start }] });
+  const [event] = calendar.events;
+  const cases = [
+    [Calendar.fromICS, calendar.toICS()],
+    [parser.ics, calendar.toICS().replaceAll('\r\n', '\n')],
+    [Calendar.fromJSON, JSON.stringify(calendar, null, 2)],
+    [CalendarEvent.fromJSON, JSON.stringify(event)],
+    [parser.jcal, serializer.jcal(calendar)],
+  ];
+  for (const [read, text] of cases) {
+    const items = text.match(/[\n,;[{]/g).length;
+    read(text, { limits: { items } });
+    const check = () => read(text, { limits: { items: items - 1 } });
+    assert.throws(check, { code: 'LIMIT_EXCEEDED', line: 0 });
+  }
+});
+
+test('FR-ZONE-52: writing of many zones over many years', () => {
+  const { Calendar } = metacalendar;
+  const list = Intl.supportedValuesOf('timeZone');
+  const create = (first, last) =>
+    new Calendar({
+      events: list.map((zone, index) => ({
+        uid: `${index}`,
+        stamp: utc('2026-01-05T09:00:00'),
+        start: { kind: 'zoned', value: first, zone },
+        include: [{ kind: 'zoned', value: last, zone }],
+      })),
+    });
+  const wide = create('0001-01-05T09:00:00', '9999-01-05T09:00:00');
+  assert.throws(() => wide.toICS(), { code: 'LIMIT_EXCEEDED' });
+  const usual = create('2016-01-05T09:00:00', '2026-01-05T09:00:00');
+  const { zones } = Calendar.fromICS(usual.toICS());
+  assert.strictEqual(
+    zones.length,
+    list.filter((name) => name !== 'UTC').length,
+  );
+});

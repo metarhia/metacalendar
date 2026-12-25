@@ -203,6 +203,11 @@ added later to a calendar that keeps this `VTIMEZONE`.
   ([RFC 5546](https://www.rfc-editor.org/rfc/rfc5546), 3.1.2).
 - **FR-ZONE-47.** The result must depend only on the calendar and the zone data,
   not on the current date.
+- **FR-ZONE-52.** Building must take
+  [steps](recurrence.md#window-and-step-limit), 50 for each year of the range
+  and the horizon after 1800, at most 1 000 000 in one writing. More must throw
+  `LIMIT_EXCEEDED`. It is enough for every zone of `Intl` over 20 years, or for
+  50 zones over all years.
 
 A rule may need more than `BYMONTH` and `BYDAY`. In `Africa/Cairo` summer time
 ends at the midnight after the last Thursday of October, which may be 1

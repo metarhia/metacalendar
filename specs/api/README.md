@@ -208,7 +208,12 @@ case and `__proto__` are refused.
 export interface ReadOptions {
   strict?: boolean;
   onProblem?: (error: CalendarError) => void;
-  limits?: { length?: number; depth?: number; components?: number };
+  limits?: {
+    length?: number;
+    depth?: number;
+    components?: number;
+    items?: number;
+  };
 }
 
 export interface ZoneOptions {
@@ -251,15 +256,16 @@ export interface Period {
 }
 ```
 
-| Option              | Default                    | Unit                                              |
-| ------------------- | -------------------------- | ------------------------------------------------- |
-| `strict`            | `false`                    |                                                   |
-| `limits.length`     | 10 485 760                 | UTF-16 code units of input                        |
-| `limits.depth`      | 8, at most 100             | Nested components                                 |
-| `limits.components` | 100 000                    | Components in one text                            |
-| `zone`              | none, required if floating | IANA name                                         |
-| `zones`             | `'calendar'`               |                                                   |
-| `steps`             | 1 000 000                  | Candidate dates and periods examined in one query |
+| Option              | Default                    | Unit                                               |
+| ------------------- | -------------------------- | -------------------------------------------------- |
+| `strict`            | `false`                    |                                                    |
+| `limits.length`     | 10 485 760                 | UTF-16 code units of input                         |
+| `limits.depth`      | 8, at most 100             | Nested components                                  |
+| `limits.components` | 100 000                    | Components in one text                             |
+| `limits.items`      | 600 000                    | Line feeds and characters `,` `;` `[` `{` of input |
+| `zone`              | none, required if floating | IANA name                                          |
+| `zones`             | `'calendar'`               |                                                    |
+| `steps`             | 1 000 000                  | Candidate dates and periods examined in one query  |
 
 Each limit must be an integer from 0 up, and `limits.depth` at most 100. Any
 other value, such as `NaN` or a string, is a `TypeError`: a limit that never
