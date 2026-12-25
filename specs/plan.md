@@ -37,16 +37,16 @@ M2. M2 is already useful for an application that writes single events.
 - [ ] Answer the [open questions](#open-questions) that block M1 and M2.
 - [ ] Tell axbuglak that the code is written again by layers and that sample data and credit are taken from PR #4; see the
       [notes](../docs/prototype-review.md).
-- [ ] `package.json`: `types` names `metacalendar.ts`, which does not exist;
+- [x] `package.json`: `types` names `metacalendar.ts`, which does not exist;
       it has to be `metacalendar.d.ts`.
-- [ ] `package.json`: add `lib/` to `files`, otherwise the published package
+- [x] `package.json`: add `lib/` to `files`, otherwise the published package
       has no code.
-- [ ] `package.json`: `engines` ends at Node.js 23. Choose the supported
+- [x] `package.json`: `engines` ends at Node.js 23. Choose the supported
       versions and use the same list in the CI matrix.
-- [ ] CI: update `actions/checkout`, `actions/setup-node` and `actions/cache`
+- [x] CI: update `actions/checkout`, `actions/setup-node` and `actions/cache`
       from v1 and v2.
-- [ ] CI runs only on pull requests; run it on pushes to `main` too.
-- [ ] Add `CHANGELOG.md`, which the pull request template asks for.
+- [x] CI runs only on pull requests; run it on pushes to `main` too.
+- [x] Add `CHANGELOG.md`, which the pull request template asks for.
 
 Done when: CI is green on every supported version, and `npm pack --dry-run`
 lists `lib/` and the types.
@@ -149,10 +149,9 @@ Specification: [free-busy.md](features/free-busy.md),
 
 ## Open questions
 
-| Id  | Question                                                           | Blocks | Proposed answer                        |
-| --- | ------------------------------------------------------------------ | ------ | -------------------------------------- |
-| Q2  | Which Node.js versions?                                            | M0     | `>=18`, as in `metautil` and `metalog` |
-| Q4  | Is the own JSON a contract for storage, or only between our parts? | M2     | A contract, so it has a `version`      |
+| Id  | Question                                                           | Blocks | Proposed answer                   |
+| --- | ------------------------------------------------------------------ | ------ | --------------------------------- |
+| Q4  | Is the own JSON a contract for storage, or only between our parts? | M2     | A contract, so it has a `version` |
 
 ## Answered questions
 
@@ -161,6 +160,7 @@ Answered by the maintainer on 2026-12-25.
 | Id  | Question                                                                 | Blocks | Answer                                                          |
 | --- | ------------------------------------------------------------------------ | ------ | --------------------------------------------------------------- |
 | Q1  | Continue PR #4 or start again by layers?                                 | M1     | New code by layers, sample data and credit from the PR          |
+| Q2  | Which Node.js versions?                                                  | M0     | `>=18`, as in `metautil` and `metalog`                          |
 | Q3  | Does `toJSON()` return an object, not the string that issue #3 suggests? | M2     | Object, see [ADR-2](adr/002-public-api.md)                      |
 | Q5  | Does somebody need XML?                                                  |        | No, see [ADR-5](adr/005-xml.md)                                 |
 | Q6  | Are invitations and free/busy a part of 1.0?                             | M4     | Yes: `ifb` is in the keywords, the Roadmap has a mail subsystem |

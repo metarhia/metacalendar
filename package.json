@@ -26,12 +26,13 @@
     "url": "https://www.patreon.com/tshemsedinov"
   },
   "main": "metacalendar.js",
-  "types": "metacalendar.ts",
+  "types": "metacalendar.d.ts",
   "files": [
+    "lib/",
     "metacalendar.d.ts"
   ],
   "engines": {
-    "node": "18 || 20 || 21 || 22 || 23"
+    "node": ">=18"
   },
   "readmeFilename": "README.md",
   "scripts": {
